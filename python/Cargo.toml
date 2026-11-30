@@ -1,0 +1,18 @@
+[package]
+name = "khpdf-py"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+description = "Python bindings for khpdf"
+license = "Apache-2.0"
+repository = "https://github.com/MoriartyPuth/khpdf"
+publish = false
+
+[lib]
+name = "_khpdf"
+crate-type = ["cdylib"]
+
+[dependencies]
+khpdf = { path = ".." }
+# abi3: one wheel per platform works on every Python from 3.9 up.
+pyo3 = { version = "0.30", features = ["abi3-py39"] }

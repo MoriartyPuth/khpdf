@@ -22,11 +22,17 @@ real Cambodian PDF and has a regression test.
 ## Install
 
 ```bash
-cargo install --git https://github.com/MoriartyPuth/khpdf
+pip install khmerpdf
 ```
 
-Needs Rust 1.88 or newer ([rustup.rs](https://rustup.rs)). One small binary, no system
-libraries, works offline.
+Ready-built for macOS and Linux on Python 3.9+, nothing else needed. It gives you the `khpdf`
+command and a Python library (`import khpdf`). On Windows, or to build from source, install
+Rust ([rustup.rs](https://rustup.rs), 1.88+) first; then `pip install khmerpdf` compiles it,
+or use the Rust tool directly:
+
+```bash
+cargo install --git https://github.com/MoriartyPuth/khpdf
+```
 
 ## Use
 
@@ -61,7 +67,17 @@ OCR, every font with its encoding, and warnings:
 Run `khpdf --help` for every option. `--inspect-fonts` shows which fonts a PDF uses and how
 each one is decoded, which is the first thing to check when a document comes out wrong.
 
-As a library:
+From Python:
+
+```python
+import khpdf
+
+text = khpdf.extract("report.pdf")                     # plain text
+md = khpdf.extract("report.pdf", format="markdown")    # headings, lists, tables
+doc = khpdf.extract_document("report.pdf")             # pages, blocks, fonts, warnings
+```
+
+From Rust:
 
 ```toml
 [dependencies]
@@ -141,11 +157,21 @@ Tests against real documents read PDFs from the git-ignored `samples/` folder (o
 `KHPDF_SAMPLE_DIR`) and skip themselves when a file is missing. `KHPDF_DEBUG_SPANS=1` prints
 every extracted text fragment with its position, font and recovery method.
 
+Python package (`python/`, built with [maturin](https://www.maturin.rs)):
+
+```bash
+pip install maturin ziglang twine
+./python/build-wheels.sh                          # macOS + Linux wheels and source into dist/
+pip install dist/khmerpdf-*macosx*.whl && python -m unittest discover -s python/tests
+twine upload dist/*                               # publish to PyPI
+```
+
 <details>
 <summary>Code layout</summary>
 
 ```
-src/main.rs              CLI: files, folders, output naming, summaries
+src/main.rs              CLI entry point (calls src/cli.rs)
+src/cli.rs               CLI: files, folders, output naming, summaries
 src/lib.rs               public API: extract_pdf, extract_pdf_bytes, render_*
 src/model.rs             Document / Page / Block / TextSpan types
 src/pdf/
@@ -166,6 +192,7 @@ src/khmer/               character classes, visual-order repair, normalization, 
 src/layout/              lines, headings and lists, tables
 src/render/              Markdown and JSON output
 web/                     WebAssembly crate and the project site
+python/                  Python package khmerpdf (import khpdf): bindings, wrapper, tests
 ```
 
 </details>

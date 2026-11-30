@@ -20,7 +20,7 @@
       <a href="#examples">Examples</a>
       <a href="#try">Try it</a>
       <a href="#features">What it fixes</a>
-      <a href="#cli">Command line</a>
+      <a href="#cli">Install &amp; use</a>
     </nav>
     <span class="hspace"></span>
     <a class="iconbtn" href="https://github.com/MoriartyPuth/khpdf" aria-label="khpdf on GitHub" title="GitHub">
@@ -38,7 +38,7 @@
     <p class="lead">Copy Khmer from a PDF and you often get scrambled letters. khpdf reads the fonts inside the file and gives back correct Khmer Unicode, as Markdown or JSON. Open source, written in Rust.</p>
     <div class="ctas">
       <a class="btn" href="#try">Try it with your PDF →</a>
-      <span class="cmd"><span class="p">$</span> <code id="install">cargo install --git https://github.com/MoriartyPuth/khpdf</code><button class="copy" data-copy="#install">Copy</button></span>
+      <span class="cmd"><span class="p">$</span> <code id="install">pip install khmerpdf</code><button class="copy" data-copy="#install">Copy</button></span>
     </div>
 
     <div class="card" id="examples">
@@ -94,10 +94,10 @@
   </section>
 
   <section id="cli">
-    <h2>Command line</h2>
+    <h2>Install &amp; use</h2>
     <p class="sub">The same engine as a small native tool. It converts single files or whole folders, and tells you which PDFs are scans.</p>
-    <div class="code"><pre><span class="c"># install (needs Rust)</span>
-cargo install --git https://github.com/MoriartyPuth/khpdf
+    <div class="code"><pre><span class="c"># install (macOS and Linux; or cargo install --git https://github.com/MoriartyPuth/khpdf)</span>
+pip install khmerpdf
 
 <span class="c"># one PDF: the format follows the file name (.md, .txt, .json)</span>
 khpdf report.pdf -o report.md
@@ -110,6 +110,12 @@ khpdf docs/ -o out/ -r
 <span class="c"># some pages; or see which fonts are inside</span>
 khpdf report.pdf --pages 1-3,5
 khpdf report.pdf --inspect-fonts</pre></div>
+    <p class="sub" style="margin-top:22px">Or from Python:</p>
+    <div class="code"><pre>import khpdf
+
+text = khpdf.extract("report.pdf")                    <span class="c"># plain text</span>
+md = khpdf.extract("report.pdf", format="markdown")   <span class="c"># headings, lists, tables</span>
+doc = khpdf.extract_document("report.pdf")            <span class="c"># pages, blocks, fonts</span></pre></div>
   </section>
 </main>
 

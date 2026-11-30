@@ -1,0 +1,33 @@
+[build-system]
+requires = ["maturin>=1.7,<2"]
+build-backend = "maturin"
+
+[project]
+name = "khmerpdf"
+description = "Clean Khmer text out of PDFs that copy-paste mangles (Markdown, text or JSON)"
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.9"
+keywords = ["khmer", "pdf", "unicode", "nlp", "text-extraction", "cambodia"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "Natural Language :: Khmer",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Rust",
+    "Topic :: Text Processing :: Linguistic",
+]
+dynamic = ["version"]
+
+[project.urls]
+Homepage = "https://moriartyputh.github.io/khpdf/"
+Source = "https://github.com/MoriartyPuth/khpdf"
+
+[project.scripts]
+khpdf = "khpdf.__main__:main"
+
+[tool.maturin]
+module-name = "khpdf._khpdf"
+python-source = "."
+features = ["pyo3/extension-module"]
