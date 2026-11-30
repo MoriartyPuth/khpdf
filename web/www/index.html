@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>khpdf — Khmer PDF to text</title>
+<meta name="description" content="Extract clean Khmer Unicode text from PDFs, right in your browser. Fixes broken ToUnicode maps, Limon legacy fonts and visual glyph order. Your PDF is never uploaded.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%232f5d8a'/><text x='16' y='23' font-size='18' text-anchor='middle' fill='white' font-family='sans-serif'>ក</text></svg>">
+<style>
+  :root {
+    --bg: #f6f7f9; --surface: #ffffff; --border: #d9dde3; --text: #1b2230; --muted: #5d6676;
+    --accent: #2f5d8a; --on-accent: #ffffff; --accent-soft: #e6eef6; --ok: #2c7a4b; --warn: #9a6700; --err: #b42318;
+    --khmer: "Noto Sans Khmer", "Khmer OS Siemreap", "Khmer Sangam MN", "Khmer UI", "Leelawadee UI", sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #12151b; --surface: #1a1f27; --border: #2d3440; --text: #e5e8ee; --muted: #9aa3b2;
+            --accent: #7fb0e0; --on-accent: #10151d; --accent-soft: #1f2a38; --ok: #6cc28f; --warn: #e0b354; --err: #f08a7e; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 32px 16px 48px; }
+  header h1 { margin: 0 0 4px; font-size: 26px; letter-spacing: -0.01em; }
+  header p { margin: 0; color: var(--muted); }
+  .privacy { display: inline-block; margin-top: 10px; padding: 3px 10px; border-radius: 99px;
+             background: var(--accent-soft); color: var(--accent); font-size: 13px; }
+  #drop { display: block; margin-top: 24px; border: 2px dashed var(--border); border-radius: 12px; background: var(--surface);
+          padding: 36px 16px; text-align: center; cursor: pointer; transition: border-color .15s, background .15s; }
+  #drop.over, #drop:hover { border-color: var(--accent); }
+  #drop strong { color: var(--accent); }
+  #drop small { display: block; margin-top: 6px; color: var(--muted); }
+  .options { margin-top: 10px; color: var(--muted); font-size: 14px; }
+  #status { margin-top: 18px; min-height: 22px; color: var(--muted); }
+  #status.err { color: var(--err); }
+  #result[hidden] { display: none; }
+  .stats { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 14px; }
+  .stat { padding: 4px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); font-size: 13px; }
+  .stat.warn { color: var(--warn); }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+  .tabs, .actions { display: flex; gap: 6px; flex-wrap: wrap; }
+  button { font: inherit; font-size: 14px; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border);
+           background: var(--surface); color: var(--text); cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .panel { margin-top: 10px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+           padding: 18px 20px; max-height: 70vh; overflow: auto; }
+  #view-text { font-family: var(--khmer); font-size: 17px; line-height: 1.9; }
+  #view-text h1, #view-text h2, #view-text h3 { line-height: 1.6; margin: 1em 0 .4em; }
+  #view-text table { border-collapse: collapse; margin: .6em 0; font-size: 15px; }
+  #view-text td, #view-text th { border: 1px solid var(--border); padding: 4px 8px; vertical-align: top; }
+  #view-text .page { color: var(--muted); font: 12px system-ui, sans-serif; border-top: 1px solid var(--border);
+                     margin-top: 1.4em; padding-top: .4em; }
+  pre { margin: 0; white-space: pre-wrap; word-break: break-word; font: 13px/1.6 ui-monospace, Menlo, Consolas, monospace; }
+  #view-md { font-family: ui-monospace, Menlo, Consolas, var(--khmer); }
+  footer { margin-top: 36px; color: var(--muted); font-size: 13px; }
+  footer a { color: var(--accent); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>khpdf</h1>
+    <p>Extract clean Khmer Unicode text from PDFs, even when copy-paste gives garbage.</p>
+    <span class="privacy">Runs entirely in your browser. Your PDF is never uploaded.</span>
+  </header>
+
+  <label id="drop" for="file">
+    <strong>Choose a PDF</strong> or drop it here
+    <small>Fixes broken ToUnicode maps, Limon legacy fonts, visual glyph order, sideways pages</small>
+  </label>
+  <input id="file" class="sr" type="file" accept="application/pdf,.pdf">
+  <div class="options">
+    <label><input id="markers" type="checkbox"> Page markers in Markdown</label>
+  </div>
+
+  <div id="status" role="status" aria-live="polite"></div>
+
+  <section id="result" hidden>
+    <div class="stats" id="stats"></div>
+    <div class="bar">
+      <div class="tabs" role="tablist">
+        <button role="tab" aria-selected="true" data-view="text">Text</button>
+        <button role="tab" aria-selected="false" data-view="md">Markdown</button>
+        <button role="tab" aria-selected="false" data-view="json">JSON</button>
+      </div>
+      <div class="actions">
+        <button id="copy">Copy</button>
+        <button id="dl-md">Download .md</button>
+        <button id="dl-json">Download .json</button>
+      </div>
+    </div>
+    <div class="panel" id="view-text" data-panel="text"></div>
+    <div class="panel" data-panel="md" hidden><pre id="view-md"></pre></div>
+    <div class="panel" data-panel="json" hidden><pre id="view-json"></pre></div>
+  </section>
+
+  <footer>
+    <a href="https://github.com/MoriartyPuth/khpdf">khpdf on GitHub</a> · Apache-2.0 ·
+    also available as a command-line tool · <span id="version"></span>
+  </footer>
+</main>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

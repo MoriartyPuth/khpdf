@@ -1,6 +1,7 @@
 /target
-Cargo.lock
 .DS_Store
 /samples
 /wb.md
 /ilo.md
+/web/www/pkg
+/.claude

@@ -1,3 +1,6 @@
+[workspace]
+members = [".", "web"]
+
 [package]
 name = "khpdf"
 version = "0.1.0"
@@ -5,6 +8,8 @@ edition = "2021"
 rust-version = "1.88"
 description = "Pure-Rust Khmer PDF-to-Markdown/JSON extractor with broken-CMap recovery, legacy-font decoding, and visual-to-logical Khmer Unicode normalization"
 license = "Apache-2.0"
+repository = "https://github.com/MoriartyPuth/khpdf"
+homepage = "https://moriartyputh.github.io/khpdf/"
 readme = "README.md"
 keywords = ["khmer", "pdf", "markdown", "unicode", "nlp"]
 categories = ["text-processing", "command-line-utilities"]
@@ -19,3 +24,8 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
 unicode-normalization = "0.1"
+
+# Small, fast WebAssembly for the demo (also fine for the CLI).
+[profile.release]
+lto = true
+codegen-units = 1

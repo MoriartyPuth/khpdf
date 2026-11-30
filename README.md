@@ -2,6 +2,8 @@
 
 Pure-Rust Khmer PDF-to-Markdown and JSON extractor designed for real-world Cambodian documents where standard PDF text extractors produce garbled output.
 
+**Try it in your browser: https://moriartyputh.github.io/khpdf/** (runs locally via WebAssembly; your PDF is never uploaded).
+
 ## What it handles
 
 - **Broken or missing `/ToUnicode` CMaps:** Cross-checks suspicious `/ToUnicode` targets (`U+FFFD`, `NUL`, Private Use Area glyphs) against embedded TrueType/OpenType font tables (`cmap`, `post` glyph names, and reverse `GSUB` single/ligature substitutions via `read-fonts`).
@@ -27,6 +29,17 @@ cargo run -- input.pdf --inspect-fonts
 
 # Extract specific pages with page markers
 cargo run -- input.pdf --pages 1-3,5 --page-markers -o out.md
+```
+
+## Browser demo
+
+`web/` builds khpdf to WebAssembly and wraps it in a single static page (`web/www`), deployed to GitHub Pages on every push to `main`.
+
+```bash
+rustup target add wasm32-unknown-unknown
+cargo install wasm-bindgen-cli --version 0.2.130   # must match Cargo.lock
+./web/build.sh
+python3 -m http.server -d web/www 8080             # open http://localhost:8080
 ```
 
 ## Code layout
@@ -64,6 +77,8 @@ src/layout/
   classify.rs            heading and list heuristics
   table.rs               table detection
 src/render/              Markdown and JSON output
+web/src/lib.rs           WebAssembly entry point (convert)
+web/www/                 demo page: index.html, app.js (UI), worker.js (runs the WASM)
 ```
 
 ## Development
