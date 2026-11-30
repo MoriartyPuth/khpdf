@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Case studies · khpdf</title>
+<meta name="description" content="Two case studies from khpdf: recovering Khmer letters from the embedded font when the PDF's labels are wrong, and a PDF that gave different text on every run.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23b3192d'/><text x='16' y='23' font-size='18' text-anchor='middle' fill='white' font-family='sans-serif'>ក</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+Khmer:wght@400;600&family=Noto+Serif+Khmer:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/site.css">
+<link rel="stylesheet" href="cs.css">
+</head>
+<body data-root="../" data-page="case-studies/">
+<div class="layout">
+<aside class="sidebar" id="sidebar" aria-label="Docs pages"></aside>
+<main class="cs">
+
+<header class="hero">
+  <div class="eyebrow">khpdf case studies</div>
+  <h1>Case studies</h1>
+  <p class="lede">Two problems from building khpdf, told from the first symptom to the fix. Each has interactive figures made from real runs on real PDFs, with a plain explanation first and the technical detail underneath. About five to eight minutes each.</p>
+</header>
+
+<a class="study" href="trust-the-font/">
+  <div class="eyebrow">Case study 1 · Fonts</div>
+  <h2>Trust the font, not the label</h2>
+  <p>Word's PDFs draw Khmer correctly and label it wrongly: the same glyph gets a different wrong label in each of four fonts. khpdf asks the embedded font instead, through its character map, its shaping rules, the glyph numbering Khmer OS fonts share, and the jobs glyphs do in those rules.</p>
+  <p class="small">Inside: a glyph-by-glyph explorer of a real heading, one glyph with four labels, two copies of one font from reports seven years apart with identical shapes, and how <span class="kh">្</span> and <span class="kh">ា</span> are found when a font has lost them.</p>
+  <div class="ba"><div><small>pdftotext</small><span class="was kh">ការររៀបចំត្រកបខ័ណឌត្ររប់ត្ររង</span></div><div><small>khpdf</small><span class="kh">ការរៀបចំក្របខ័ណ្ឌគ្រប់គ្រង</span></div></div>
+</a>
+
+<a class="study" href="different-every-run/">
+  <div class="eyebrow">Case study 2 · Debugging</div>
+  <h2>Same PDF, different text every run</h2>
+  <p>Twenty runs on one UNDP report gave four different outputs. The trail led past the Khmer code to a file saved four times and a race in the PDF library. Switching the race off made the output stable but wrong; reading the file's own index made it right.</p>
+  <p class="small">Inside: a replay of the 20 real runs, a map of the four copies of page 3 inside the file, and the two fixes.</p>
+</a>
+
+<p class="small muted">More problems khpdf handles, each with a real before and after, are on the <a href="../docs/problems/">Problems</a> page.</p>
+<nav id="pager" aria-label="Previous and next page"></nav>
+</main>
+</div>
+<script src="../assets/site.js"></script>
+</body>
+</html>

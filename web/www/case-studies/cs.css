@@ -1,0 +1,66 @@
+/* Case-study pages. Tokens, header, sidebar and prose come from ../assets/site.css;
+   this file adds the parts only case studies use (same pattern as the Neam site). */
+.cs{min-width:0;max-width:880px;padding:36px 0 72px}
+.cs header.hero{padding:0 0 26px}
+.cs h1{font:500 clamp(32px,4.6vw,46px)/1.12 var(--serif);letter-spacing:-.01em;margin:0 0 14px}
+.cs h2{font:500 clamp(23px,3vw,29px)/1.25 var(--serif);margin:6px 0 12px}
+.cs h2 a{color:inherit;text-decoration-color:var(--line)}
+.cs h2 a:hover{text-decoration-color:currentColor}
+.cs h3{font:600 17px/1.35 var(--sans);margin:26px 0 8px}
+.cs section{padding:38px 0;border-top:1px solid var(--line);scroll-margin-top:calc(var(--header) + 12px)}
+.cs .lede{font-size:18px;color:var(--muted);margin:0}
+.cs .sub{color:var(--muted);margin:0 0 18px}
+.cs p{margin:0 0 14px}
+.cs ul,.cs ol{margin:0 0 14px;padding-left:22px}
+.cs li{margin:4px 0}
+.cs :not(pre)>code{font-size:.88em;background:var(--surface-2);border:1px solid var(--line);border-radius:4px;padding:1px 5px;overflow-wrap:anywhere}
+.cs .kh{font-size:1.05em}
+.cs .small{font-size:14px} .cs .muted{color:var(--muted)}
+.cs .tbl.sum td,.cs .tbl.sum th{white-space:normal}
+.plain{border-left:3px solid var(--accent);background:var(--surface);border-radius:0 var(--r) var(--r) 0;padding:11px 15px;margin:0 0 18px;font-size:15.5px}
+.plain b:first-child{color:var(--accent)}
+
+/* collapsible technical detail */
+details.tech{margin:18px 0 0;border:1px solid var(--line);border-radius:var(--r);background:var(--surface)}
+details.tech summary{cursor:pointer;font-weight:600;font-size:15px;padding:11px 14px;list-style:none;display:flex;align-items:center;gap:8px}
+details.tech summary::-webkit-details-marker{display:none}
+details.tech summary::before{content:"+";font:600 15px var(--mono);color:var(--accent);width:14px;flex:none}
+details.tech[open] summary::before{content:"−"}
+details.tech .in{padding:0 14px 14px;font-size:15px;min-width:0}
+details.tech .code{margin:10px 0 12px}
+
+/* interactive containers */
+.viz{border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:18px;margin:0 0 14px;min-width:0}
+.viz .cap{font-size:13px;color:var(--muted);margin:12px 0 0}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 14px}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--surface)}
+.seg button{border:0;background:transparent;color:var(--muted);font:500 13.5px var(--sans);padding:7px 12px;cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--surface-2);color:var(--ink);font-weight:600}
+.cs .btn{height:34px;font-size:13.5px;cursor:pointer}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--muted);margin:12px 0 0}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;vertical-align:-1px;margin-right:6px;background:var(--c)}
+
+/* source colours shared by the visualizations */
+:root{--src-label:var(--bad);--src-cmap:#2f7fbf;--src-block:#7a5cc7;--src-gsub:#2e8b57;--src-tpl:#b7791f;--src-infer:#c2417a}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--src-cmap:#6fb2ec;--src-block:#ab93f0;--src-gsub:#5cc98e;--src-tpl:#e0a84a;--src-infer:#f07fb0}}
+:root[data-theme="dark"]{--src-cmap:#6fb2ec;--src-block:#ab93f0;--src-gsub:#5cc98e;--src-tpl:#e0a84a;--src-infer:#f07fb0}
+
+/* stat strip */
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:22px 0 0}
+.fact{border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:12px 14px}
+.fact b{display:block;font:500 26px/1.15 var(--serif);color:var(--ink)}
+.fact span{font-size:13.5px;color:var(--muted)}
+
+/* overview list */
+.study{display:block;border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:18px 20px;margin:0 0 14px;color:var(--ink);text-decoration:none}
+.study:hover{border-color:var(--muted)}
+.study .eyebrow{margin-bottom:6px}
+.study h2{margin:0 0 8px}
+.study p{margin:0 0 8px;color:var(--muted)}
+.study .ba{margin:12px 0 0}
+
+@media (max-width:520px){
+  .viz{padding:14px}
+  .cs .lede{font-size:17px}
+}

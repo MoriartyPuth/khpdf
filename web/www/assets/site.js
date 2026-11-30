@@ -28,11 +28,16 @@
       { title: 'Troubleshooting', href: 'docs/troubleshooting/' },
       { title: 'License and credits', href: 'docs/license/' },
     ] },
+    { group: 'Case studies', items: [
+      { title: 'Overview', href: 'case-studies/' },
+      { title: 'Trust the font, not the label', href: 'case-studies/trust-the-font/' },
+      { title: 'Same PDF, different text every run', href: 'case-studies/different-every-run/' },
+    ] },
   ];
   const PAGES = NAV.flatMap(n => n.items ? n.items.map(i => ({ ...i, group: n.group })) : [n]);
   const url = href => ROOT + href;
   const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  const section = PAGE.startsWith('docs') ? 'docs' : 'home';
+  const section = PAGE.startsWith('case-studies') ? 'cases' : PAGE.startsWith('docs') ? 'docs' : 'home';
 
   // ---- theme (shared key with the earlier site)
   const root = document.documentElement;
@@ -58,6 +63,7 @@
     <a class="brand" href="${url('')}">khpdf <span class="kh" lang="km">អក្សរ</span></a>
     <nav class="topnav" aria-label="Main">
       <a href="${url('docs/')}" ${section === 'docs' ? 'class="on"' : ''}>Docs</a>
+      <a href="${url('case-studies/')}" ${section === 'cases' ? 'class="on"' : ''}>Case studies</a>
       <a href="${url('#try')}">Try it</a>
       <a href="https://pypi.org/project/khmerpdf/">PyPI</a>
     </nav>

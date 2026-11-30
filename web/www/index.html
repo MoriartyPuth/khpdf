@@ -74,6 +74,15 @@
     </div>
   </section>
 
+  <section id="case-studies">
+    <h2>Case studies</h2>
+    <p class="sub">Two problems told in depth, with interactive figures made from real runs. <a href="case-studies/">All case studies</a>.</p>
+    <div class="grid">
+      <a class="feat" href="case-studies/trust-the-font/"><h3>Trust the font, not the label</h3><code>/ToUnicode · cmap · GSUB</code><p>Word labels one Khmer glyph four different wrong ways in four fonts. How khpdf reads the real letters from the embedded font instead.</p></a>
+      <a class="feat" href="case-studies/different-every-run/"><h3>Same PDF, different text every run</h3><code>incremental updates · lopdf</code><p>Twenty runs, four outputs. A debugging story about a file saved four times and a race in the PDF library.</p></a>
+    </div>
+  </section>
+
   <section id="cli">
     <h2>Install and use</h2>
     <p class="sub">The same engine as a Python package and a command, for single files, whole folders and scripts.</p>
@@ -92,6 +101,7 @@ doc = khpdf.extract_document("report.pdf")   # pages, blocks, fonts</pre></div>
 <footer class="site-footer">
   <span>khpdf <span id="version"></span> · Apache-2.0</span>
   <a href="docs/">Docs</a>
+  <a href="case-studies/">Case studies</a>
   <a href="https://github.com/MoriartyPuth/khpdf">Source on GitHub</a>
   <a href="https://pypi.org/project/khmerpdf/">PyPI</a>
   <a href="https://moriartyputh.github.io/neam/">Also: Neam, Khmer named entity recognition</a>

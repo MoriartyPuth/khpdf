@@ -19,9 +19,11 @@
 <p class="lead">Every Khmer PDF problem khpdf handles, each found in a real document and covered by a test.</p>
 
 <p>"pdftotext" below is Poppler's standard text extractor, a fair stand-in for what most tools and copy-paste give you.</p>
+<p>Two of these problems are told in depth, with interactive figures, in the <a href="../../case-studies/">case studies</a>: <a href="../../case-studies/trust-the-font/">Trust the font, not the label</a> (wrong labels and stripped fonts) and <a href="../../case-studies/different-every-run/">Same PDF, different text every run</a> (a file saved several times).</p>
 <h2 id="word">Wrong labels from Word</h2>
 <p>A PDF carries a map from glyphs to letters, <code>/ToUnicode</code>. For Khmer, Word fills it in badly: a glyph shared by many words is labelled with the first word it appeared in. The pre-base <span class="kh">្រ</span> glyph, used in hundreds of words, gets labelled <span class="kh">ត្រ</span>. khpdf ignores those labels when the embedded font itself says what the glyph is. <i>World Bank, 2016.</i></p>
 <div class="ba"><div><small>pdftotext</small><span class="was kh">ការររៀបចំត្រកបខ័ណឌត្ររប់ត្ររង</span></div><div><small>khpdf</small><span class="kh">ការរៀបចំក្របខ័ណ្ឌគ្រប់គ្រង</span></div></div>
+<p><a href="../../case-studies/trust-the-font/">Case study: Trust the font, not the label →</a></p>
 <h2 id="stripped">Stripped fonts</h2>
 <p>PDFs embed only the parts of a font they use, and the tables that name glyphs are often thrown away. khpdf works around it three ways: Khmer OS fonts all share one glyph layout, which khpdf carries with it; the coeng sign <span class="kh">្</span> and the vowel <span class="kh">ា</span> are recognised from their role in the font's combining rules; and a font copy with no names borrows them from another copy of the same font. <i>ADB 2023 and 2014.</i></p>
 <div class="ba"><div><small>pdftotext</small><span class="was kh">ការបង្កើតមជ្ឈដ្ឋានអំងោយផលសម្រាប់ងសដ្ាកិច្ចឌីជ្ីថល</span></div><div><small>khpdf</small><span class="kh">ការបង្កើតមជ្ឈដ្ឋានអំណោយផលសម្រាប់សេដ្ឋកិច្ចឌីជីថល</span></div></div>
