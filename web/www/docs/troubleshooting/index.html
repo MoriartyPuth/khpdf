@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Troubleshooting · khpdf</title>
+<meta name="description" content="What to do when a PDF comes out wrong.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23b3192d'/><text x='16' y='23' font-size='18' text-anchor='middle' fill='white' font-family='sans-serif'>ក</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+Khmer:wght@400;600&family=Noto+Serif+Khmer:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css">
+</head>
+<body data-root="../../" data-page="docs/troubleshooting/">
+<div class="layout">
+<aside class="sidebar" id="sidebar" aria-label="Docs pages"></aside>
+<main class="prose">
+<h1>Troubleshooting</h1>
+<p class="lead">When a PDF comes out wrong, find out why in three steps.</p>
+
+<h2 id="empty">No text at all</h2>
+<p>If the summary says <code>0 Khmer characters</code> and notes that the PDF is scanned, the file is pictures of text. khpdf can't read it; it needs OCR.</p>
+<h2 id="fonts">Look at the fonts</h2>
+<div class="code"><div class="bar"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre data-lang="bash">khpdf adb-book.pdf --pages 4 --inspect-fonts</pre></div>
+<div class="code"><div class="bar"><span>Output</span><button class="copy" type="button">Copy</button></div><pre data-lang="text">Page 4 (595x842, needs_ocr=false):
+  - F1 | BaseFont=FCGKGL+HelveticaNeue-Roman | Subtype=Type1 | Enc=WinAnsiEncoding | ToUnicode=false | Embedded=true | Legacy=-
+  - TT6 | BaseFont=FCFOAG+LimonS1 | Subtype=TrueType | Enc=WinAnsiEncoding | ToUnicode=false | Embedded=true | Legacy=limon
+  ! warning: 13 overprinted duplicate text fragment(s) (shadow/fake-bold) dropped.</pre></div>
+<ul>
+<li><b>BaseFont</b>: the font's name. Khmer OS, Limon (<code>Legacy=limon</code>) and fonts that kept their tables work best.</li>
+<li><b>Embedded=false</b>: the font isn't in the file, so khpdf has only the PDF's labels to go on.</li>
+<li><b>Warnings</b> (lines starting with <code>!</code>) say what khpdf noticed: here, text drawn twice for a shadow effect was dropped. Others report turned pages and fonts with no mapping.</li>
+</ul>
+<h2 id="spans">Look at the raw fragments</h2>
+<p>For a close look, print every fragment khpdf extracted, with its position, size, font and how each letter was recovered:</p>
+<div class="code"><div class="bar"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre data-lang="bash">KHPDF_DEBUG_SPANS=1 khpdf report.pdf --pages 3 &gt; /dev/null</pre></div>
+<p><code>--no-normalize</code> shows the text before Khmer reordering, which tells you whether a problem is in the letters themselves or in their order.</p>
+<h2 id="report">Report it</h2>
+<p>Open an issue on <a href="https://github.com/MoriartyPuth/khpdf/issues">GitHub</a> with a link to the PDF (or one page of it), the page number, what you expected and what you got. Every fix so far started from a real document like yours.</p>
+
+<nav id="pager" aria-label="Previous and next page"></nav>
+</main>
+</div>
+<script src="../../assets/site.js"></script>
+</body>
+</html>

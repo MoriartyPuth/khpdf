@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rust · khpdf</title>
+<meta name="description" content="Use khpdf as a Rust library.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23b3192d'/><text x='16' y='23' font-size='18' text-anchor='middle' fill='white' font-family='sans-serif'>ក</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+Khmer:wght@400;600&family=Noto+Serif+Khmer:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css">
+</head>
+<body data-root="../../" data-page="docs/rust/">
+<div class="layout">
+<aside class="sidebar" id="sidebar" aria-label="Docs pages"></aside>
+<main class="prose">
+<h1>Rust</h1>
+<p class="lead">The engine itself: extract a document, then render it.</p>
+
+<div class="code"><div class="bar"><span>Cargo.toml</span><button class="copy" type="button">Copy</button></div><pre data-lang="toml">[dependencies]
+khpdf = {{ git = &quot;https://github.com/MoriartyPuth/khpdf&quot; }}</pre></div>
+<div class="code"><div class="bar"><span>Rust</span><button class="copy" type="button">Copy</button></div><pre data-lang="rust">use khpdf::{extract_pdf, render_markdown, ExtractOptions};
+
+fn main() -&gt; khpdf::Result&lt;()&gt; {
+    let options = ExtractOptions::default();
+    let doc = extract_pdf(&quot;report.pdf&quot;, &amp;options)?;
+    println!(&quot;{}&quot;, render_markdown(&amp;doc, &amp;options));
+    Ok(())
+}</pre></div>
+<h2 id="api">Main API</h2>
+<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Item</th><th></th></tr></thead><tbody><tr><td><code>extract_pdf(path, &amp;options)</code></td><td>Read a PDF file into a <code>Document</code>.</td></tr><tr><td><code>extract_pdf_bytes(&amp;bytes, &amp;options)</code></td><td>The same from bytes in memory (used by the browser demo).</td></tr><tr><td><code>render_markdown(&amp;doc, &amp;options)</code></td><td>Markdown text.</td></tr><tr><td><code>render_text(&amp;doc, &amp;options)</code></td><td>Plain text, tables tab-separated.</td></tr><tr><td><code>render_json(&amp;doc, pretty)</code></td><td>JSON, as described in <a href='../output/#json'>The output</a>.</td></tr><tr><td><code>cli::run(args)</code></td><td>Run the command line with your own arguments; returns the exit code.</td></tr></tbody></table></div>
+<h2 id="options">ExtractOptions</h2>
+<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Field</th><th>Default</th><th></th></tr></thead><tbody><tr><td><code>pages</code></td><td>empty (all)</td><td>1-based page numbers to read.</td></tr><tr><td><code>page_markers</code></td><td><code>false</code></td><td>Mark page starts in rendered output.</td></tr><tr><td><code>normalize_khmer</code></td><td><code>true</code></td><td>Reorder visually stored Khmer into Unicode order.</td></tr><tr><td><code>decode_legacy_fonts</code></td><td><code>true</code></td><td>Decode Limon legacy fonts.</td></tr></tbody></table></div>
+<h2 id="khmer">Khmer helpers</h2>
+<p><code>khpdf::khmer</code> exposes the text tools on their own: <code>normalize_khmer_text</code> (canonical cluster order), <code>decode_limon</code> (Limon text to Unicode) and <code>is_khmer_char</code>.</p>
+<div class="code"><div class="bar"><span>Rust</span><button class="copy" type="button">Copy</button></div><pre data-lang="rust">assert_eq!(khpdf::khmer::decode_limon(&quot;Exµr&quot;), &quot;ខ្មែរ&quot;);</pre></div>
+
+<nav id="pager" aria-label="Previous and next page"></nav>
+</main>
+</div>
+<script src="../../assets/site.js"></script>
+</body>
+</html>

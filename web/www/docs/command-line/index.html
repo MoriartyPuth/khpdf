@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Command line · khpdf</title>
+<meta name="description" content="Every khpdf command-line option.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23b3192d'/><text x='16' y='23' font-size='18' text-anchor='middle' fill='white' font-family='sans-serif'>ក</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+Khmer:wght@400;600&family=Noto+Serif+Khmer:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css">
+</head>
+<body data-root="../../" data-page="docs/command-line/">
+<div class="layout">
+<aside class="sidebar" id="sidebar" aria-label="Docs pages"></aside>
+<main class="prose">
+<h1>Command line</h1>
+<p class="lead">One PDF, many PDFs or whole folders, to Markdown, plain text or JSON.</p>
+
+<div class="code"><div class="bar"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre data-lang="bash">khpdf [OPTIONS] &lt;PDF_OR_FOLDER&gt;...</pre></div>
+<h2 id="examples">Examples</h2>
+<div class="code"><div class="bar"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre data-lang="bash">khpdf report.pdf                      # Markdown in the terminal
+khpdf report.pdf -o report.md         # save it (the format follows the file name)
+khpdf report.pdf -o report.txt        # plain text
+khpdf report.pdf -o report.json       # structured JSON
+khpdf *.pdf -o out/                   # many PDFs into a folder
+khpdf docs/ -o out/ -r                # a whole folder, subfolders too
+khpdf report.pdf --pages 1-3,5        # only some pages
+khpdf report.pdf --inspect-fonts      # which fonts are inside, and how each is decoded</pre></div>
+<h2 id="options">Options</h2>
+<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Option</th><th>What it does</th></tr></thead><tbody><tr><td><code>-o, --output PATH</code></td><td>A file for one PDF, or a folder for several. A path ending in <code>/</code> is always a folder.</td></tr><tr><td><code>-f, --format md|txt|json</code></td><td>Output format. Without it, the output file's extension decides, else Markdown.</td></tr><tr><td><code>-p, --pages PAGES</code></td><td>Only these pages: numbers and ranges like <code>1,3-5</code>.</td></tr><tr><td><code>-r, --recursive</code></td><td>Also look for PDFs in subfolders.</td></tr><tr><td><code>--page-markers</code></td><td>Mark where each page starts.</td></tr><tr><td><code>--pretty</code></td><td>Indent JSON for reading.</td></tr><tr><td><code>-q, --quiet</code></td><td>Print only errors.</td></tr><tr><td><code>--inspect-fonts</code></td><td>Show each page's fonts and how khpdf decodes them, instead of the text. See <a href='../troubleshooting/'>Troubleshooting</a>.</td></tr><tr><td><code>--no-normalize</code></td><td>Keep glyphs in the order the PDF stores them.</td></tr><tr><td><code>--no-legacy</code></td><td>Do not decode Limon legacy fonts.</td></tr></tbody></table></div>
+<h2 id="where">Where the results go</h2>
+<ul>
+<li><b>One PDF, no <code>-o</code>:</b> printed to the terminal.</li>
+<li><b>One PDF, <code>-o file</code>:</b> written to that file.</li>
+<li><b>Several PDFs or a folder:</b> <code>-o</code> must be a folder; it is created if needed. Each PDF becomes <code>name.md</code> (or <code>.txt</code>, <code>.json</code>). With <code>-r</code>, subfolders are mirrored, so two files with the same name in different folders don't overwrite each other.</li>
+</ul>
+<h2 id="exit">Messages and exit codes</h2>
+<p>Each saved PDF gets a one-line summary on stderr, and a batch ends with a total. Scanned PDFs are pointed out. Errors are explained in plain words (<code>`nope.pdf` does not exist</code>, <code>not a readable PDF</code>).</p>
+<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Exit code</th><th>Meaning</th></tr></thead><tbody><tr><td>0</td><td>Everything converted</td></tr><tr><td>1</td><td>At least one PDF failed</td></tr><tr><td>2</td><td>The command itself was wrong (unknown option, missing file name)</td></tr></tbody></table></div>
+
+<nav id="pager" aria-label="Previous and next page"></nav>
+</main>
+</div>
+<script src="../../assets/site.js"></script>
+</body>
+</html>

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The pipeline · khpdf</title>
+<meta name="description" content="How khpdf reads a Khmer PDF, step by step.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23b3192d'/><text x='16' y='23' font-size='18' text-anchor='middle' fill='white' font-family='sans-serif'>ក</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+Khmer:wght@400;600&family=Noto+Serif+Khmer:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css">
+</head>
+<body data-root="../../" data-page="docs/pipeline/">
+<div class="layout">
+<aside class="sidebar" id="sidebar" aria-label="Docs pages"></aside>
+<main class="prose">
+<h1>The pipeline</h1>
+<p class="lead">From bytes to Khmer text in seven steps.</p>
+
+<ol class="steps">
+<li><b>Load the file</b>khpdf parses the PDF with lopdf. PDFs saved several times keep old copies of some objects; khpdf always uses the copy the file's index points to, so the output is the same on every run.</li>
+<li><b>Understand each font</b>For every font on the page, khpdf collects all the evidence about which glyph is which letter: the PDF's <code>/ToUnicode</code> map, the embedded font's <code>cmap</code> and glyph names, its <code>GSUB</code> substitution rules run backwards, and for Khmer OS fonts the family's fixed glyph layout. For Khmer, the embedded font wins over <code>/ToUnicode</code>, which Word fills with wrong labels. See <a href="../problems/#word">Problems</a>.</li>
+<li><b>Interpret the page</b>khpdf runs the page's drawing instructions, tracking position, size and font for every glyph, including text inside nested drawing groups.</li>
+<li><b>Join fragments in drawing order</b>Khmer marks are often drawn as separate tiny fragments, shifted down or placed over the previous letter. khpdf joins fragments in the order they are drawn, which keeps each mark with its syllable. A row drawn as one stretched string is split at its wide gaps, so table cells stay apart.</li>
+<li><b>Clean up the page</b>Sideways pages are turned so the text reads left to right; text drawn twice for an outline or shadow effect is dropped.</li>
+<li><b>Fix the Khmer</b>Limon text is decoded from its Latin letters. Pre-base vowels and <span class="kh">្រ</span>, which PDFs store before the consonant, are moved after it; split vowels are joined; every syllable is put in canonical Unicode order.</li>
+<li><b>Rebuild the layout</b>Fragments are grouped into lines, lines into headings, paragraphs, lists and tables. Table columns are matched by overlap, so centred headers line up with their data. The result is rendered as Markdown, text or JSON.</li>
+</ol>
+<p>Every step exists because of a real document. <a href="../problems/">Problems khpdf fixes</a> shows them one by one.</p>
+
+<nav id="pager" aria-label="Previous and next page"></nav>
+</main>
+</div>
+<script src="../../assets/site.js"></script>
+</body>
+</html>

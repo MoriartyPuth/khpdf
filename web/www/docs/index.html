@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Introduction · khpdf</title>
+<meta name="description" content="khpdf turns Khmer PDFs into clean Unicode text.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23b3192d'/><text x='16' y='23' font-size='18' text-anchor='middle' fill='white' font-family='sans-serif'>ក</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+Khmer:wght@400;600&family=Noto+Serif+Khmer:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body data-root="../" data-page="docs/">
+<div class="layout">
+<aside class="sidebar" id="sidebar" aria-label="Docs pages"></aside>
+<main class="prose">
+<h1>Introduction</h1>
+<p class="lead">khpdf turns Khmer PDFs into clean, correct Unicode text, even when copy-paste gives you scrambled letters.</p>
+
+<p>Copy Khmer out of a PDF and you often get something like <span class="kh">ការររៀបចំត្រកបខ័ណឌ</span> instead of <span class="kh">ការរៀបចំក្របខ័ណ្ឌ</span>. The page looks fine; the text behind it is wrong. khpdf (<span class="kh">អក្សរ</span>, "letters, script") reads the fonts embedded in the PDF to work out what each glyph really is, puts the letters back in Unicode order, and keeps the layout: headings, paragraphs, lists and tables.</p>
+<div class="ba"><div><small>pdftotext</small><span class="was kh">ការររៀបចំត្រកបខ័ណឌត្ររប់ត្ររង</span></div><div><small>khpdf</small><span class="kh">ការរៀបចំក្របខ័ណ្ឌគ្រប់គ្រង</span></div></div>
+<h2 id="ways">Three ways to use it</h2>
+<div class="tbl-wrap"><table class="tbl"><thead><tr><th></th><th>For</th><th>Start here</th></tr></thead><tbody><tr><td><b>Python</b></td><td>Scripts, notebooks, NLP pipelines</td><td><a href="python/">Python</a></td></tr><tr><td><b>Command line</b></td><td>Converting files and whole folders</td><td><a href="command-line/">Command line</a></td></tr><tr><td><b>Browser</b></td><td>Trying a PDF without installing anything</td><td><a href="../#try">Try it</a></td></tr></tbody></table></div>
+<p>All three run the same Rust engine and give the same result. There is also a <a href="rust/">Rust library</a>.</p>
+<h2 id="quick">In ten seconds</h2>
+<div class="code"><div class="bar"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre data-lang="bash">pip install khmerpdf
+khpdf report.pdf -o report.txt</pre></div>
+<h2 id="what">What it can and cannot read</h2>
+<p>khpdf reads PDFs that have a text layer: documents made on a computer and exported or printed to PDF. Word and InDesign documents, older Limon-font documents, tables and sideways pages all work. Scanned PDFs are only pictures of text; khpdf detects them and tells you they need OCR, which it does not do. See <a href="limitations/">What it works on</a>.</p>
+<h2 id="next">Where next</h2>
+<ul>
+<li><a href="install/">Install</a> it with pip or Cargo.</li>
+<li><a href="first-pdf/">Your first PDF</a>: convert one and read the summary.</li>
+<li><a href="problems/">Problems khpdf fixes</a>: what goes wrong in Khmer PDFs, with real before-and-after examples.</li>
+</ul>
+
+<nav id="pager" aria-label="Previous and next page"></nav>
+</main>
+</div>
+<script src="../assets/site.js"></script>
+</body>
+</html>

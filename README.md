@@ -9,6 +9,10 @@ and library, and it also runs in your browser.
 **Try it:** [moriartyputh.github.io/khpdf](https://moriartyputh.github.io/khpdf/). Drop in a
 PDF; it is converted on your own computer and never uploaded.
 
+**Docs:** [moriartyputh.github.io/khpdf/docs](https://moriartyputh.github.io/khpdf/docs/):
+install, command line, Python and Rust usage, how it works, and every problem it fixes with
+real examples.
+
 | Same page, two tools | Standard extraction (`pdftotext`) | khpdf |
 | --- | --- | --- |
 | World Bank 2016 (Word) | ការររៀបចំត្រកបខ័ណឌត្ររប់ត្ររង | ការរៀបចំក្របខ័ណ្ឌគ្រប់គ្រង |
@@ -191,7 +195,7 @@ src/pdf/
 src/khmer/               character classes, visual-order repair, normalization, Limon
 src/layout/              lines, headings and lists, tables
 src/render/              Markdown and JSON output
-web/                     WebAssembly crate and the project site
+web/                     WebAssembly crate, the project site and docs (web/www/docs)
 python/                  Python package khmerpdf (import khpdf): bindings, wrapper, tests
 ```
 

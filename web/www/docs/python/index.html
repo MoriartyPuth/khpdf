@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Python · khpdf</title>
+<meta name="description" content="Use khpdf from Python.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23b3192d'/><text x='16' y='23' font-size='18' text-anchor='middle' fill='white' font-family='sans-serif'>ក</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+Khmer:wght@400;600&family=Noto+Serif+Khmer:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css">
+</head>
+<body data-root="../../" data-page="docs/python/">
+<div class="layout">
+<aside class="sidebar" id="sidebar" aria-label="Docs pages"></aside>
+<main class="prose">
+<h1>Python</h1>
+<p class="lead">Two functions: extract for text, extract_document for structure.</p>
+
+<div class="code"><div class="bar"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre data-lang="bash">pip install khmerpdf</pre></div>
+<div class="code"><div class="bar"><span>Python</span><button class="copy" type="button">Copy</button></div><pre data-lang="python">import khpdf
+
+text = khpdf.extract(&quot;report.pdf&quot;)                        # plain text
+md = khpdf.extract(&quot;report.pdf&quot;, format=&quot;markdown&quot;)       # headings, lists, tables
+doc = khpdf.extract_document(&quot;report.pdf&quot;)                # dict</pre></div>
+<h2 id="extract">extract</h2>
+<div class="code"><div class="bar"><span>Signature</span><button class="copy" type="button">Copy</button></div><pre data-lang="python">khpdf.extract(source, *, format=&quot;text&quot;, pages=None, page_markers=False) -&gt; str</pre></div>
+<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Argument</th><th></th></tr></thead><tbody><tr><td><code>source</code></td><td>A file path (<code>str</code> or <code>pathlib.Path</code>) or the PDF's <code>bytes</code>.</td></tr><tr><td><code>format</code></td><td><code>"text"</code> (default), <code>"markdown"</code> or <code>"json"</code>.</td></tr><tr><td><code>pages</code></td><td>1-based page numbers to keep, e.g. <code>[1, 2]</code> or <code>range(1, 4)</code>. All pages by default.</td></tr><tr><td><code>page_markers</code></td><td>Mark where each page starts.</td></tr></tbody></table></div>
+<h2 id="extract-document">extract_document</h2>
+<div class="code"><div class="bar"><span>Signature</span><button class="copy" type="button">Copy</button></div><pre data-lang="python">khpdf.extract_document(source, *, pages=None) -&gt; dict</pre></div>
+<p>Returns the JSON output as a Python dict: pages with their blocks, fonts, OCR flag and warnings. See <a href="../output/#json">The output</a> for the fields.</p>
+<div class="code"><div class="bar"><span>Python</span><button class="copy" type="button">Copy</button></div><pre data-lang="python">doc = khpdf.extract_document(&quot;report.pdf&quot;)
+for page in doc[&quot;pages&quot;]:
+    if page[&quot;needs_ocr&quot;]:
+        print(&quot;page&quot;, page[&quot;number&quot;], &quot;is a scan&quot;)
+    for block in page[&quot;blocks&quot;]:
+        if block[&quot;type&quot;] == &quot;table&quot;:
+            print(block[&quot;headers&quot;])</pre></div>
+<h2 id="errors">Errors</h2>
+<ul>
+<li><code>FileNotFoundError</code> when the path doesn't exist.</li>
+<li><code>ValueError</code> when the data isn't a readable PDF, or for an unknown <code>format</code>.</li>
+</ul>
+<h2 id="batch">A folder of PDFs</h2>
+<div class="code"><div class="bar"><span>Python</span><button class="copy" type="button">Copy</button></div><pre data-lang="python">from pathlib import Path
+import khpdf
+
+for pdf in Path(&quot;documents&quot;).glob(&quot;*.pdf&quot;):
+    Path(&quot;converted&quot;, pdf.stem + &quot;.txt&quot;).write_text(khpdf.extract(pdf), encoding=&quot;utf-8&quot;)</pre></div>
+<p>khpdf releases Python's interpreter lock while it works, so a thread pool converts several PDFs in parallel.</p>
+<h2 id="command">The command</h2>
+<p>The package also installs the <code>khpdf</code> command, the same tool described in <a href="../command-line/">Command line</a>. <code>python -m khpdf</code> runs it too.</p>
+<h2 id="neam">With Neam</h2>
+<p>To find people, organizations and places in the text, pass it to <a href="https://moriartyputh.github.io/neam/">Neam</a>:</p>
+<div class="code"><div class="bar"><span>Python</span><button class="copy" type="button">Copy</button></div><pre data-lang="python">import khpdf
+from neam import Neam
+
+ner = Neam.from_pretrained(&quot;MoriartyPuth/neam&quot;)
+text = khpdf.extract(&quot;report.pdf&quot;)
+for entity in ner.predict(text)[&quot;entities&quot;]:
+    print(entity[&quot;label&quot;], entity[&quot;text&quot;])</pre></div>
+
+<nav id="pager" aria-label="Previous and next page"></nav>
+</main>
+</div>
+<script src="../../assets/site.js"></script>
+</body>
+</html>

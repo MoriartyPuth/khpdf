@@ -10,44 +10,25 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+Khmer:wght@400;600&family=Noto+Serif+Khmer:wght@500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/site.css">
-<script>try{const t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 </head>
-<body>
-<header class="site-header">
-  <div class="in">
-    <a class="brand" href="#top">khpdf <span class="kh">ខ្មែរ</span></a>
-    <nav class="topnav">
-      <a href="#examples">Examples</a>
-      <a href="#try">Try it</a>
-      <a href="#features">What it fixes</a>
-      <a href="#cli">Install &amp; use</a>
-    </nav>
-    <span class="hspace"></span>
-    <a class="iconbtn" href="https://github.com/MoriartyPuth/khpdf" aria-label="khpdf on GitHub" title="GitHub">
-      <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
-    </a>
-    <button class="iconbtn" id="theme" aria-label="Toggle dark mode" title="Toggle dark mode">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
-    </button>
-  </div>
-</header>
-
-<main id="top">
+<body data-root="./" data-page="">
+<main class="home" id="top">
   <section class="hero">
     <h1>Khmer text out of any PDF <span class="kh">អក្សរ</span></h1>
-    <p class="lead">Copy Khmer from a PDF and you often get scrambled letters. khpdf reads the fonts inside the file and gives back correct Khmer Unicode, as Markdown or JSON. Open source, written in Rust.</p>
-    <div class="ctas">
-      <a class="btn" href="#try">Try it with your PDF →</a>
-      <span class="cmd"><span class="p">$</span> <code id="install">pip install khmerpdf</code><button class="copy" data-copy="#install">Copy</button></span>
+    <p class="lead">Copy Khmer from a PDF and you often get scrambled letters. khpdf reads the fonts inside the file and gives back correct Khmer Unicode, as plain text, Markdown or JSON. Open source, written in Rust.</p>
+    <div class="btns">
+      <a class="btn primary" href="docs/">Read the docs →</a>
+      <a class="btn" href="#try">Try it with your PDF</a>
+      <span class="cmd"><span class="p">$</span> <code id="install">pip install khmerpdf</code><button class="copy" type="button" data-copy="#install">Copy</button></span>
     </div>
 
     <div class="card" id="examples">
       <div class="tabs" role="tablist" id="ex-tabs"></div>
-      <div class="step bad"><div class="lbl"><i>1</i> Standard extraction gives <span class="tag">pdftotext</span></div><div class="txt" id="ex-before"></div></div>
-      <div class="step good"><div class="lbl"><i>2</i> khpdf gives <span class="tag">khpdf</span></div><div class="txt" id="ex-after"></div></div>
+      <div class="step bad"><div class="lbl2"><i>1</i> Standard extraction gives <span class="tag">pdftotext</span></div><div class="txt" id="ex-before"></div></div>
+      <div class="step good"><div class="lbl2"><i>2</i> khpdf gives <span class="tag">khpdf</span></div><div class="txt" id="ex-after"></div></div>
       <div class="why" id="ex-why"></div>
     </div>
-    <p class="note">Real output from public documents. The first box is Poppler's <code>pdftotext</code>; the second is khpdf on the same page.</p>
+    <p class="notefine">Real output from public documents. The first box is Poppler's <code>pdftotext</code>; the second is khpdf on the same page.</p>
   </section>
 
   <section id="try">
@@ -61,7 +42,7 @@
       <div id="status" role="status" aria-live="polite"></div>
       <div id="result" hidden>
         <div class="stats" id="stats"></div>
-        <div class="bar">
+        <div class="bar2">
           <div class="tabs" role="tablist" id="view-tabs">
             <button role="tab" aria-selected="true" data-view="text">Text</button>
             <button role="tab" aria-selected="false" data-view="md">Markdown</button>
@@ -82,50 +63,42 @@
 
   <section id="features">
     <h2>What it fixes</h2>
-    <p class="sub">Each problem below was found in a real Cambodian PDF and has a regression test.</p>
+    <p class="sub">Each problem below was found in a real Cambodian PDF and has a regression test. <a href="docs/problems/">See them all with examples</a>.</p>
     <div class="grid">
-      <div class="feat"><h3>Wrong labels from Word</h3><code>/ToUnicode</code><p>Word labels shared Khmer glyphs with the first word it saw them in, so <span class="kh">្រ</span> becomes <span class="kh">ត្រ</span> everywhere. khpdf trusts the embedded font instead.</p></div>
-      <div class="feat"><h3>Stripped fonts</h3><code>Khmer OS · cmap · GSUB</code><p>Font subsets often lose their tables. khpdf restores them from the Khmer OS glyph layout or from the font's own substitution rules.</p></div>
-      <div class="feat"><h3>Visual glyph order</h3><code>េ ែ ៃ ្រ</code><p>PDFs store vowels and <span class="kh">្រ</span> in the order they are drawn, before the consonant. khpdf puts them back in Unicode order.</p></div>
-      <div class="feat"><h3>Limon legacy fonts</h3><code>LimonS1 · LmnTT</code><p>Older documents type Khmer with Latin letters in Limon fonts. khpdf decodes them, even when one word is split across font copies.</p></div>
-      <div class="feat"><h3>Sideways pages</h3><code>text direction</code><p>Landscape diagrams stored sideways are read along the text, so lines stay whole instead of falling apart.</p></div>
-      <div class="feat"><h3>Layout</h3><code>Markdown · JSON</code><p>Headings, paragraphs, numbered lists and tables, with notes on pages that need OCR and on how each letter was recovered.</p></div>
+      <a class="feat" href="docs/problems/#word"><h3>Wrong labels from Word</h3><code>/ToUnicode</code><p>Word labels shared Khmer glyphs with the first word it saw them in, so <span class="kh">្រ</span> becomes <span class="kh">ត្រ</span> everywhere. khpdf trusts the embedded font instead.</p></a>
+      <a class="feat" href="docs/problems/#stripped"><h3>Stripped fonts</h3><code>Khmer OS · cmap · GSUB</code><p>Font subsets often lose their tables. khpdf restores them from the Khmer OS glyph layout or from the font's own substitution rules.</p></a>
+      <a class="feat" href="docs/problems/#order"><h3>Visual glyph order</h3><code>េ ែ ៃ ្រ</code><p>PDFs store vowels and <span class="kh">្រ</span> in the order they are drawn, before the consonant. khpdf puts them back in Unicode order.</p></a>
+      <a class="feat" href="docs/problems/#limon"><h3>Limon legacy fonts</h3><code>LimonS1 · LmnTT</code><p>Older documents type Khmer with Latin letters in Limon fonts. khpdf decodes them, even when one word is split across font copies.</p></a>
+      <a class="feat" href="docs/problems/#sideways"><h3>Sideways pages</h3><code>text direction</code><p>Landscape diagrams stored sideways are read along the text, so lines stay whole instead of falling apart.</p></a>
+      <a class="feat" href="docs/problems/#tables"><h3>Tables and layout</h3><code>Markdown · text · JSON</code><p>Headings, paragraphs, lists and tables whose columns line up, with notes on pages that need OCR.</p></a>
     </div>
   </section>
 
   <section id="cli">
-    <h2>Install &amp; use</h2>
-    <p class="sub">The same engine as a small native tool. It converts single files or whole folders, and tells you which PDFs are scans.</p>
-    <div class="code"><pre><span class="c"># install (macOS and Linux; or cargo install --git https://github.com/MoriartyPuth/khpdf)</span>
-pip install khmerpdf
+    <h2>Install and use</h2>
+    <p class="sub">The same engine as a Python package and a command, for single files, whole folders and scripts.</p>
+    <div class="code"><div class="bar"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre data-lang="bash">pip install khmerpdf
 
-<span class="c"># one PDF: the format follows the file name (.md, .txt, .json)</span>
-khpdf report.pdf -o report.md
-khpdf report.pdf -o report.txt
+khpdf report.pdf -o report.txt     # the format follows the file name
+khpdf docs/ -o out/ -r             # a whole folder</pre></div>
+    <div class="code"><div class="bar"><span>Python</span><button class="copy" type="button">Copy</button></div><pre data-lang="python">import khpdf
 
-<span class="c"># many PDFs, or a whole folder</span>
-khpdf *.pdf -o out/
-khpdf docs/ -o out/ -r
-
-<span class="c"># some pages; or see which fonts are inside</span>
-khpdf report.pdf --pages 1-3,5
-khpdf report.pdf --inspect-fonts</pre></div>
-    <p class="sub" style="margin-top:22px">Or from Python:</p>
-    <div class="code"><pre>import khpdf
-
-text = khpdf.extract("report.pdf")                    <span class="c"># plain text</span>
-md = khpdf.extract("report.pdf", format="markdown")   <span class="c"># headings, lists, tables</span>
-doc = khpdf.extract_document("report.pdf")            <span class="c"># pages, blocks, fonts</span></pre></div>
+text = khpdf.extract("report.pdf")
+doc = khpdf.extract_document("report.pdf")   # pages, blocks, fonts</pre></div>
+    <p class="sub"><a href="docs/install/">Install options</a> · <a href="docs/command-line/">Command line</a> · <a href="docs/python/">Python</a> · <a href="docs/rust/">Rust</a></p>
   </section>
 </main>
 
-<footer>
+<footer class="site-footer">
   <span>khpdf <span id="version"></span> · Apache-2.0</span>
+  <a href="docs/">Docs</a>
   <a href="https://github.com/MoriartyPuth/khpdf">Source on GitHub</a>
+  <a href="https://pypi.org/project/khmerpdf/">PyPI</a>
   <a href="https://moriartyputh.github.io/neam/">Also: Neam, Khmer named entity recognition</a>
 </footer>
 
 <script src="assets/site.js"></script>
+<script src="assets/home.js"></script>
 <script type="module" src="app.js"></script>
 </body>
 </html>

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What it works on · khpdf</title>
+<meta name="description" content="Which Khmer PDFs khpdf can read.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23b3192d'/><text x='16' y='23' font-size='18' text-anchor='middle' fill='white' font-family='sans-serif'>ក</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+Khmer:wght@400;600&family=Noto+Serif+Khmer:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css">
+</head>
+<body data-root="../../" data-page="docs/limitations/">
+<div class="layout">
+<aside class="sidebar" id="sidebar" aria-label="Docs pages"></aside>
+<main class="prose">
+<h1>What it works on</h1>
+<p class="lead">Any PDF with a text layer. Not scans.</p>
+
+<p>A quick test: open the PDF and try to select some text. If you can select it, even if it pastes as garbage, khpdf can very likely read it. If the whole page selects as one picture, it is a scan.</p>
+<h2 id="works">Works well</h2>
+<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Kind of document</th><th>Tested on</th></tr></thead><tbody><tr><td>Word, including Microsoft 365, with Khmer OS fonts</td><td>World Bank 2016, ADB 2014–2023, UN Human Rights Council 2025</td></tr><tr><td>Limon legacy fonts (roughly 1995–2012)</td><td>ILO training manual, LICADHO 2004 report, ADB 2012 book</td></tr><tr><td>InDesign with complete fonts (Kantumruy Pro and others)</td><td>UNDP 2024</td></tr><tr><td>Tables, numbered lists, mixed Khmer and English</td><td>LICADHO statistics tables, World Bank acronym list</td></tr><tr><td>Sideways landscape pages and diagrams</td><td>ADB 2011, ADB 2012</td></tr></tbody></table></div>
+<h2 id="not-yet">Not yet</h2>
+<div class="tbl-wrap"><table class="tbl"><thead><tr><th></th><th></th></tr></thead><tbody><tr><td><b>Scanned PDFs</b></td><td>Detected and reported as needing OCR. khpdf does no OCR. Official announcements from ministries are often scans.</td></tr><tr><td><b>InDesign files with fonts cut down to bare glyphs</b></td><td>Partly readable. Seen with the Content and Moul fonts.</td></tr><tr><td><b>ABC and Khek legacy fonts</b></td><td>Detected, but decoded with the Limon table, which is likely wrong for them.</td></tr><tr><td><b>Complex layouts</b></td><td>Posters and diagrams: the text is right, the arrangement can be imperfect.</td></tr></tbody></table></div>
+<p>Found a PDF that comes out wrong? See <a href="../troubleshooting/">Troubleshooting</a>.</p>
+
+<nav id="pager" aria-label="Previous and next page"></nav>
+</main>
+</div>
+<script src="../../assets/site.js"></script>
+</body>
+</html>

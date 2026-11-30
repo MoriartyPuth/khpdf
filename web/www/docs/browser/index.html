@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Browser demo · khpdf</title>
+<meta name="description" content="Run khpdf in the browser with WebAssembly.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23b3192d'/><text x='16' y='23' font-size='18' text-anchor='middle' fill='white' font-family='sans-serif'>ក</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+Khmer:wght@400;600&family=Noto+Serif+Khmer:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css">
+</head>
+<body data-root="../../" data-page="docs/browser/">
+<div class="layout">
+<aside class="sidebar" id="sidebar" aria-label="Docs pages"></aside>
+<main class="prose">
+<h1>Browser demo</h1>
+<p class="lead">The same engine compiled to WebAssembly, running inside the page. Your PDF never leaves your computer.</p>
+
+<p>The <a href="../../#try">demo on the home page</a> loads khpdf as a WebAssembly module (about 790 KB) and runs it in a background thread. Drop a PDF and you get the text, the Markdown and the JSON, with copy and download buttons.</p>
+<div class="note"><b>Private by design.</b> The file is read by your browser and processed on your computer. Nothing is uploaded; there is no server.</div>
+<h2 id="speed">Speed</h2>
+<p>Ordinary reports take a second or two: the 54-page World Bank report converts in about 1.4 seconds. Very large files take longer than on the command line: the 458-page, 54 MB ILO manual takes about half a minute in the browser.</p>
+<h2 id="build">Build it yourself</h2>
+<div class="code"><div class="bar"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre data-lang="bash">rustup target add wasm32-unknown-unknown
+cargo install wasm-bindgen-cli --version 0.2.130   # must match Cargo.lock
+./web/build.sh                                     # builds into web/www
+python3 -m http.server -d web/www 8080             # open http://localhost:8080</pre></div>
+<p><code>web/www</code> is plain static files: this site, the docs and the demo. Host it anywhere.</p>
+
+<nav id="pager" aria-label="Previous and next page"></nav>
+</main>
+</div>
+<script src="../../assets/site.js"></script>
+</body>
+</html>
