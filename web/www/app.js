@@ -105,10 +105,10 @@ drop.addEventListener("drop", (e) => {
   handle(e.dataTransfer.files[0]);
 });
 
-document.querySelectorAll("[role=tab]").forEach((tab) =>
+document.querySelectorAll("#view-tabs [role=tab]").forEach((tab) =>
   tab.addEventListener("click", () => {
     view = tab.dataset.view;
-    document.querySelectorAll("[role=tab]").forEach((t) => t.setAttribute("aria-selected", t === tab));
+    document.querySelectorAll("#view-tabs [role=tab]").forEach((t) => t.setAttribute("aria-selected", t === tab));
     document.querySelectorAll("[data-panel]").forEach((p) => (p.hidden = p.dataset.panel !== view));
   }),
 );
