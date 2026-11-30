@@ -49,7 +49,10 @@ endcmap
             Operation::new("Tf", vec!["F1".into(), 18.into()]),
             Operation::new("Td", vec![72.into(), 750.into()]),
             // WinAnsi byte 0xB5 = 'µ' in Limon encoding
-            Operation::new("Tj", vec![Object::string_literal(vec![b'E', b'x', 0xB5, b'r'])]),
+            Operation::new(
+                "Tj",
+                vec![Object::string_literal(vec![b'E', b'x', 0xB5, b'r'])],
+            ),
             Operation::new("Tf", vec!["F2".into(), 12.into()]),
             Operation::new("Td", vec![0.into(), (-30).into()]),
             // Visually ordered <0001><0002> = េ + ក -> normalized to កេ (multiple clusters so body weight > title)
@@ -118,4 +121,90 @@ fn extracts_legacy_limon_and_reorders_visual_khmer_from_pdf() {
 
     let md = render_markdown(&doc, &opts);
     assert_eq!(md, "# ខ្មែរ\n\nកេកេកេ\n");
+}
+
+/// Builds a one-page PDF whose text runs upwards in user space (a landscape page stored
+/// portrait), one `Tj` per glyph the way Word draws positioned Khmer, using a Limon font.
+fn build_sideways_limon_pdf(rotate: i64) -> Vec<u8> {
+    let mut doc = LopdfDoc::with_version("1.4");
+    let pages_id = doc.new_object_id();
+    let font_id = doc.add_object(dictionary! {
+        "Type" => "Font",
+        "Subtype" => "TrueType",
+        "BaseFont" => "LimonS1",
+        "Encoding" => "WinAnsiEncoding",
+    });
+    let resources_id = doc.add_object(dictionary! {
+        "Font" => dictionary! { "F1" => font_id },
+    });
+
+    // Two lines: x = 100 (first) and x = 80 (second, below it once turned upright).
+    let lines: [(i64, &[u8]); 2] = [(100, b"karBarsiT\xa7imnusS"), (80, b"RbeTskm<\xfaCa")];
+    let mut ops = vec![Operation::new("BT", vec![])];
+    for (x, text) in lines {
+        let mut y = 100.0f32;
+        for &b in text {
+            ops.push(Operation::new(
+                "Tm",
+                vec![
+                    0.into(),
+                    12.into(),
+                    (-12).into(),
+                    0.into(),
+                    x.into(),
+                    y.into(),
+                ],
+            ));
+            ops.push(Operation::new("Tf", vec!["F1".into(), 1.into()]));
+            ops.push(Operation::new("Tj", vec![Object::string_literal(vec![b])]));
+            y += 6.0;
+        }
+    }
+    ops.push(Operation::new("ET", vec![]));
+    let content = Content { operations: ops };
+    let content_id = doc.add_object(Stream::new(
+        dictionary! {},
+        content.encode().expect("encode content"),
+    ));
+    let page_id = doc.add_object(dictionary! {
+        "Type" => "Page",
+        "Parent" => pages_id,
+        "MediaBox" => vec![0.into(), 0.into(), 612.into(), 792.into()],
+        "Rotate" => rotate,
+        "Resources" => resources_id,
+        "Contents" => content_id,
+    });
+    doc.objects.insert(
+        pages_id,
+        Object::Dictionary(dictionary! {
+            "Type" => "Pages",
+            "Kids" => vec![page_id.into()],
+            "Count" => 1,
+        }),
+    );
+    let catalog_id = doc.add_object(dictionary! { "Type" => "Catalog", "Pages" => pages_id });
+    doc.trailer.set("Root", catalog_id);
+    let mut out = Vec::new();
+    doc.save_to(&mut out).expect("save synthetic pdf");
+    out
+}
+
+/// Sideways text is read in its own direction whatever `/Rotate` says: lines stay whole
+/// instead of being cut into per-glyph table cells.
+#[test]
+fn reads_sideways_text_along_its_baseline() {
+    for rotate in [0, 90] {
+        let opts = ExtractOptions::default();
+        let doc = extract_pdf_bytes(&build_sideways_limon_pdf(rotate), &opts).expect("extract");
+        let md = render_markdown(&doc, &opts);
+        assert!(md.contains("ការពារសិទ្ធិមនុស្ស"), "rotate={rotate}:\n{md}");
+        assert!(md.contains("ប្រទេសកម្ពុជា"), "rotate={rotate}:\n{md}");
+        assert!(
+            !md.contains('|'),
+            "sideways text became a table (rotate={rotate}):\n{md}"
+        );
+        let page = &doc.pages[0];
+        assert!(page.warnings.iter().any(|w| w.contains("sideways")));
+        assert!(page.width > page.height, "page should be read in landscape");
+    }
 }

@@ -1,7 +1,5 @@
 //! Khmer character classes used by normalization and reordering.
 
-
-
 /// Returns true if `c` belongs to the Khmer or Khmer Symbols Unicode block.
 #[inline]
 pub fn is_khmer_char(c: char) -> bool {

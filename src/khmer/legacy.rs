@@ -66,9 +66,18 @@ mod tests {
 
     #[test]
     fn detects_legacy_font_names() {
-        assert_eq!(detect_legacy_font("ABCDEF+LimonS1"), Some(LegacyFontFamily::Limon));
-        assert_eq!(detect_legacy_font("Limon-R1"), Some(LegacyFontFamily::Limon));
-        assert_eq!(detect_legacy_font("ABC-Text-01"), Some(LegacyFontFamily::Abc));
+        assert_eq!(
+            detect_legacy_font("ABCDEF+LimonS1"),
+            Some(LegacyFontFamily::Limon)
+        );
+        assert_eq!(
+            detect_legacy_font("Limon-R1"),
+            Some(LegacyFontFamily::Limon)
+        );
+        assert_eq!(
+            detect_legacy_font("ABC-Text-01"),
+            Some(LegacyFontFamily::Abc)
+        );
         assert_eq!(detect_legacy_font("KhmerOSBattambang"), None);
     }
 }

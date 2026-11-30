@@ -41,7 +41,9 @@ fn assert_contains_all(text: &str, expected: &[&str]) {
 /// Word-generated Khmer OS fonts: broken `/ToUnicode`, visual glyph order, lowered marks.
 #[test]
 fn world_bank_cover_page() {
-    let Some(pdf) = sample("wb-khmer.pdf") else { return };
+    let Some(pdf) = sample("wb-khmer.pdf") else {
+        return;
+    };
     let md = markdown(&pdf, &[1]);
     assert_contains_all(
         &md,
@@ -62,12 +64,20 @@ fn world_bank_cover_page() {
 /// font (footnotes) must both come out readable.
 #[test]
 fn world_bank_misencoded_strings() {
-    let Some(pdf) = sample("wb-khmer.pdf") else { return };
+    let Some(pdf) = sample("wb-khmer.pdf") else {
+        return;
+    };
     let toc = markdown(&pdf, &[3]);
-    assert!(toc.contains("..... 14"), "TOC leaders/page number lost:\n{toc}");
+    assert!(
+        toc.contains("..... 14"),
+        "TOC leaders/page number lost:\n{toc}"
+    );
     let body = markdown(&pdf, &[10]);
     // Footnote URLs: repeated adjacent letters must survive overprint detection.
-    assert!(body.contains("http://pdf.usaid.gov"), "footnote URL damaged:\n{body}");
+    assert!(
+        body.contains("http://pdf.usaid.gov"),
+        "footnote URL damaged:\n{body}"
+    );
     assert_contains_all(
         &body,
         &[
@@ -80,9 +90,15 @@ fn world_bank_misencoded_strings() {
 
 #[test]
 fn world_bank_whole_document_is_clean() {
-    let Some(pdf) = sample("wb-khmer.pdf") else { return };
+    let Some(pdf) = sample("wb-khmer.pdf") else {
+        return;
+    };
     let md = markdown(&pdf, &[]);
-    assert_eq!(md.matches('\u{FFFD}').count(), 0, "replacement characters in output");
+    assert_eq!(
+        md.matches('\u{FFFD}').count(),
+        0,
+        "replacement characters in output"
+    );
     assert_eq!(md.matches("ក្នង").count(), 0, "detached ុ in ក្នុង");
     assert!(md.matches("ក្នុង").count() > 300);
 }
@@ -90,7 +106,9 @@ fn world_bank_whole_document_is_clean() {
 /// Limon split across font subsets with MacRoman encoding and per-subset `/ToUnicode`.
 #[test]
 fn ilo_table_of_contents() {
-    let Some(pdf) = sample("ilo-khmer.pdf") else { return };
+    let Some(pdf) = sample("ilo-khmer.pdf") else {
+        return;
+    };
     let md = markdown(&pdf, &[5, 7]);
     assert_contains_all(
         &md,
@@ -113,7 +131,9 @@ fn ilo_table_of_contents() {
 /// glyph layout instead of Word's faulty /ToUnicode.
 #[test]
 fn adb_digital_economy_khmer_os_template() {
-    let Some(pdf) = sample("adb-digital-economy.pdf") else { return };
+    let Some(pdf) = sample("adb-digital-economy.pdf") else {
+        return;
+    };
     let md = markdown(&pdf, &[1, 2]);
     assert_contains_all(
         &md,
@@ -130,7 +150,9 @@ fn adb_digital_economy_khmer_os_template() {
 /// absorbed vowel must not double it.
 #[test]
 fn undp_hdr_no_doubled_vowels() {
-    let Some(pdf) = sample("undp-hdr-2024.pdf") else { return };
+    let Some(pdf) = sample("undp-hdr-2024.pdf") else {
+        return;
+    };
     let md = markdown(&pdf, &[2, 3]);
     assert_contains_all(
         &md,
@@ -147,15 +169,11 @@ fn undp_hdr_no_doubled_vowels() {
 /// Symbolic one-byte TrueType subsets of Khmer OS (codes reach glyphs via U+F000 + code).
 #[test]
 fn adb_ado_2017_symbolic_simple_fonts() {
-    let Some(pdf) = sample("adb-ado-2017.pdf") else { return };
+    let Some(pdf) = sample("adb-ado-2017.pdf") else {
+        return;
+    };
     let md = markdown(&pdf, &[]);
-    assert_contains_all(
-        &md,
-        &[
-            "ធនាគារអភិវឌ្ឍន៍អាស៊ីព្យាករថាកំណើនសេដ្ឋកិច្ច",
-            "(០៦ មេសា ២០១៧)",
-        ],
-    );
+    assert_contains_all(&md, &["ធនាគារអភិវឌ្ឍន៍អាស៊ីព្យាករថាកំណើនសេដ្ឋកិច្ច", "(០៦ មេសា ២០១៧)"]);
     assert_eq!(md.matches('\u{FFFD}').count(), 0);
 }
 
@@ -163,7 +181,9 @@ fn adb_ado_2017_symbolic_simple_fonts() {
 /// plus a sibling subset with no Khmer cmap at all.
 #[test]
 fn adb_cds_2014_inferred_coeng_and_aa() {
-    let Some(pdf) = sample("adb-cds-nr-2014.pdf") else { return };
+    let Some(pdf) = sample("adb-cds-nr-2014.pdf") else {
+        return;
+    };
     let md = markdown(&pdf, &[]);
     assert_contains_all(
         &md,
@@ -179,21 +199,22 @@ fn adb_cds_2014_inferred_coeng_and_aa() {
 /// Outline + fill drawing of the same line must be extracted once.
 #[test]
 fn adb_20yrs_book_no_overprinted_duplicates() {
-    let Some(pdf) = sample("adb-20yrs-book.pdf") else { return };
+    let Some(pdf) = sample("adb-20yrs-book.pdf") else {
+        return;
+    };
     let md = markdown(&pdf, &[4]);
     assert_contains_all(
         &md,
-        &[
-            "@២០១២ ធនាគារអភិវឌ្ឍន៍អាស៊ី",
-            "រក្សាសិទ្ធិគ្រប់យ៉ាង។ ចេញផ្សាយនៅឆ្នាំ២០១២",
-        ],
+        &["@២០១២ ធនាគារអភិវឌ្ឍន៍អាស៊ី", "រក្សាសិទ្ធិគ្រប់យ៉ាង។ ចេញផ្សាយនៅឆ្នាំ២០១២"],
     );
     assert!(!md.contains("អាស៊ី២០១២"), "duplicated line in:\n{md}");
 }
 
 #[test]
 fn adb_cps_2011_baseline() {
-    let Some(pdf) = sample("adb-cps-2011-ssa.pdf") else { return };
+    let Some(pdf) = sample("adb-cps-2011-ssa.pdf") else {
+        return;
+    };
     let md = markdown(&pdf, &[]);
     assert!(md.contains("ការទទួលបានការផ្គត់ផ្គង់ទឹកស្អាត"));
 }
@@ -202,7 +223,9 @@ fn adb_cps_2011_baseline() {
 /// two-byte subsets, with Greek `μ` in /ToUnicode and `:` typed as a quotation mark.
 #[test]
 fn licadho_2004_limon_variants() {
-    let Some(pdf) = sample("licadho-prisons-2004-kh.pdf") else { return };
+    let Some(pdf) = sample("licadho-prisons-2004-kh.pdf") else {
+        return;
+    };
     let md = markdown(&pdf, &[]);
     assert_contains_all(
         &md,
@@ -215,4 +238,22 @@ fn licadho_2004_limon_variants() {
     );
     assert!(!md.contains("ខែរជំរឿន"), "lost ្ម in ខ្មែរ");
     assert_eq!(md.matches('\u{FFFD}').count(), 0);
+}
+
+/// Sideways diagram pages (text running vertically in user space) are read along the text.
+/// ILO's landscape table pages carry `/Rotate 90` but upright text, and must stay untouched.
+#[test]
+fn sideways_pages_read_along_text() {
+    if let Some(pdf) = sample("adb-cps-2011-ssa.pdf") {
+        let md = markdown(&pdf, &[7]);
+        assert_contains_all(&md, &["ខ្វះថវិកាសម្រាប់ការវនិយោគ និងប្រតិបត្តិការ", "ពុំមានផែនការត្រឹមត្រូវ"]);
+    }
+    if let Some(pdf) = sample("adb-20yrs-book.pdf") {
+        let md = markdown(&pdf, &[78]);
+        assert!(md.contains("ក្របខ័ណ្ឌយុទ្ធសាស្ត្រកម្មវិធីប្រចាំប្រទេស"), "{md}");
+    }
+    if let Some(pdf) = sample("ilo-khmer.pdf") {
+        let md = markdown(&pdf, &[400]);
+        assert!(md.contains("សៀវភៅណែនាំអំពីសមភាព"), "{md}");
+    }
 }

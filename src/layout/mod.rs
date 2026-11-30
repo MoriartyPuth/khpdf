@@ -55,10 +55,7 @@ pub fn reconstruct_blocks(spans: &[TextSpan], normalize_khmer: bool) -> Vec<Bloc
 
         // List item heuristic: bullet or Khmer/Arabic numeral marker.
         if let Some((marker, rest)) = split_list_item(trimmed) {
-            blocks.push(Block::ListItem {
-                marker,
-                text: rest,
-            });
+            blocks.push(Block::ListItem { marker, text: rest });
             i += 1;
             continue;
         }

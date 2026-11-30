@@ -364,7 +364,6 @@ fn map_limon_char(c: char) -> &'static str {
 mod tests {
     use super::*;
 
-
     #[test]
     fn decodes_limon_sample_sentence() {
         let limon = "-eRbgsMagcMnYn 83>460lIRt\t=326>013>000`";

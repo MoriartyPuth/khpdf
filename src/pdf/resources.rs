@@ -57,12 +57,8 @@ pub(crate) fn extract_resources_from_dict(
                                     cloned.resource_name = res_name.clone();
                                     cloned
                                 } else {
-                                    let built = build_resolved_font(
-                                        pdf,
-                                        res_name.clone(),
-                                        dict,
-                                        options,
-                                    );
+                                    let built =
+                                        build_resolved_font(pdf, res_name.clone(), dict, options);
                                     font_cache.insert(id, built.clone());
                                     built
                                 }
@@ -113,14 +109,23 @@ pub(crate) fn borrow_from_sibling_subsets(
         if font.has_khmer_glyphs() || font.legacy_family.is_some() {
             continue;
         }
-        let Some(program) = font.font_program.clone() else { continue };
+        let Some(program) = font.font_program.clone() else {
+            continue;
+        };
         let Some(donor) = donors.iter().find(|d| is_sibling_subset(font, d)) else {
             continue;
         };
-        crate::pdf::embedded::borrow_sibling_glyphs(&program, &mut font.gid_to_unicode, &donor.gid_to_unicode);
+        crate::pdf::embedded::borrow_sibling_glyphs(
+            &program,
+            &mut font.gid_to_unicode,
+            &donor.gid_to_unicode,
+        );
         for cached in font_cache.values_mut() {
             if cached.base_font == font.base_font
-                && cached.font_program.as_ref().is_some_and(|p| std::sync::Arc::ptr_eq(p, &program))
+                && cached
+                    .font_program
+                    .as_ref()
+                    .is_some_and(|p| std::sync::Arc::ptr_eq(p, &program))
             {
                 cached.gid_to_unicode = font.gid_to_unicode.clone();
             }

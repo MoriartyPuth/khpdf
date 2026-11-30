@@ -7,9 +7,8 @@ pub fn is_suspicious_to_unicode(s: &str) -> bool {
     if s.is_empty() {
         return true;
     }
-    s.chars().any(|c| {
-        c == '\u{FFFD}' || c == '\0' || matches!(c as u32, 0xE000..=0xF8FF)
-    })
+    s.chars()
+        .any(|c| c == '\u{FFFD}' || c == '\0' || matches!(c as u32, 0xE000..=0xF8FF))
 }
 
 /// Parses a PDF `/ToUnicode` CMap stream into a code -> Unicode string map.
@@ -68,7 +67,10 @@ pub fn parse_to_unicode_cmap(data: &[u8]) -> BTreeMap<u32, String> {
                             if let (Some(lo_code), Some(hi_code), Some(base_dst)) =
                                 (lo, hi, parse_hex_utf16_units(&tokens[i + 2]))
                             {
-                                if !base_dst.is_empty() && hi_code >= lo_code && hi_code - lo_code <= 4096 {
+                                if !base_dst.is_empty()
+                                    && hi_code >= lo_code
+                                    && hi_code - lo_code <= 4096
+                                {
                                     for offset in 0..=(hi_code - lo_code) {
                                         let mut units = base_dst.clone();
                                         if let Some(last) = units.last_mut() {
@@ -187,7 +189,7 @@ pub(crate) fn parse_hex_utf16_units(token: &str) -> Option<Vec<u16>> {
     }
     let mut units = Vec::with_capacity(hex.len() / 4);
     let bytes = hex.as_bytes();
-    for chunk in bytes.chunks_exact(4) {
+    for chunk in bytes.as_chunks::<4>().0 {
         let s = std::str::from_utf8(chunk).ok()?;
         units.push(u16::from_str_radix(s, 16).ok()?);
     }

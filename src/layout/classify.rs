@@ -35,9 +35,9 @@ pub(crate) fn split_list_item(text: &str) -> Option<(String, String)> {
         let prefix = &text[..dot_idx];
         let char_count = prefix.chars().count();
         if (1..=3).contains(&char_count)
-            && prefix
-                .chars()
-                .all(|c| c.is_ascii_digit() || matches!(c as u32, 0x17E0..=0x17E9 | 0x1780..=0x17A2))
+            && prefix.chars().all(|c| {
+                c.is_ascii_digit() || matches!(c as u32, 0x17E0..=0x17E9 | 0x1780..=0x17A2)
+            })
         {
             let rest = text[dot_idx + 1..].trim();
             if !rest.is_empty() {

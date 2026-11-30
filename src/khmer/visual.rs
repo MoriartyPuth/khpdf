@@ -1,6 +1,8 @@
 //! Visual-order repairs: marked pre-base glyphs and below vowels drawn after the next syllable.
 
-use crate::khmer::chars::{is_base, is_consonant, is_dependent_vowel, is_pre_base_vowel, is_zero_width};
+use crate::khmer::chars::{
+    is_base, is_consonant, is_dependent_vowel, is_pre_base_vowel, is_zero_width,
+};
 
 /// Internal marker placed before a glyph known to be a visually pre-base form (`េ`, `ែ`, `ៃ`,
 /// `្រ`) that was drawn before its base consonant. Removed by [`resolve_visual_prebase`].

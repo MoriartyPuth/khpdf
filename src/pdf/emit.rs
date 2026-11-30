@@ -17,10 +17,7 @@ impl SpanCollector<'_> {
             return;
         }
 
-        let start_matrix = mul_matrix(
-            mul_matrix([1.0, 0.0, 0.0, 1.0, 0.0, ts.rise], ts.tm),
-            ctm,
-        );
+        let start_matrix = mul_matrix(mul_matrix([1.0, 0.0, 0.0, 1.0, 0.0, ts.rise], ts.tm), ctm);
         let [x0, y0] = transform_point(start_matrix, 0.0, 0.0);
         let scale_h = ts.horiz_scale / 100.0;
 
@@ -50,15 +47,20 @@ impl SpanCollector<'_> {
                 // absorbed vowel, sometimes after an intervening subscript and often in a
                 // separate string. A zero-width vowel the current syllable already has adds
                 // nothing.
-                let redundant = width_1000 == 0.0
-                    && syllable_already_has_vowel(&self.syllable_text, &chunk);
+                let redundant =
+                    width_1000 == 0.0 && syllable_already_has_vowel(&self.syllable_text, &chunk);
                 if !redundant {
                     let visible = chunk.trim_start_matches(crate::khmer::VISUAL_PREBASE_MARK);
                     let starts_syllable = visible
                         .chars()
                         .next()
                         .is_some_and(|c| matches!(c as u32, 0x1780..=0x17B3));
-                    if starts_syllable || !visible.chars().next().is_some_and(crate::khmer::is_khmer_char) {
+                    if starts_syllable
+                        || !visible
+                            .chars()
+                            .next()
+                            .is_some_and(crate::khmer::is_khmer_char)
+                    {
                         self.syllable_text.clear();
                     }
                     self.syllable_text.push_str(visible);
@@ -71,7 +73,8 @@ impl SpanCollector<'_> {
                     methods.push(method);
                 }
                 let word_extra = if code == 0x20 { ts.word_space } else { 0.0 };
-                let dx = ((width_1000 / 1000.0) * ts.font_size + ts.char_space + word_extra) * scale_h;
+                let dx =
+                    ((width_1000 / 1000.0) * ts.font_size + ts.char_space + word_extra) * scale_h;
                 total_advance += dx;
             }
         } else {
@@ -89,6 +92,21 @@ impl SpanCollector<'_> {
         if text.is_empty() {
             return;
         }
+
+        // Baseline direction in device space: 0 right, 1 up, 2 left, 3 down.
+        let (dx, dy) = (start_matrix[0], start_matrix[1]);
+        let direction = if dx.abs() >= dy.abs() {
+            if dx >= 0.0 {
+                0
+            } else {
+                2
+            }
+        } else if dy > 0.0 {
+            1
+        } else {
+            3
+        };
+        self.direction_votes[direction] += text.chars().count();
 
         let legacy = font.and_then(|f| f.legacy_family);
         let (lo, hi) = (x0.min(x1), x0.max(x1));
@@ -163,7 +181,11 @@ impl SpanCollector<'_> {
             .chars()
             .filter(|&c| c != crate::khmer::VISUAL_PREBASE_MARK)
             .all(|c| matches!(c as u32, 0x17B6..=0x17D3 | 0x17DD));
-        let y_tol = if marks_only && khmer_join { tol * 0.8 } else { tol * 0.3 };
+        let y_tol = if marks_only && khmer_join {
+            tol * 0.8
+        } else {
+            tol * 0.3
+        };
         let same_line = (last.y0 - y0).abs() <= y_tol;
         let gap = x0 - last.x1;
         let max_gap = if khmer_join { tol } else { tol * 0.6 };
@@ -216,6 +238,6 @@ pub(crate) fn looks_like_misplaced_glyph_ids(font: &ResolvedFont, bytes: &[u8]) 
         && font.legacy_family.is_none()
         && bytes.len() >= 2
         && bytes.len().is_multiple_of(2)
-        && bytes.chunks_exact(2).all(|pair| pair[0] <= 0x03)
+        && bytes.as_chunks::<2>().0.iter().all(|pair| pair[0] <= 0x03)
         && bytes.iter().any(|&b| b < 0x20)
 }

@@ -2,25 +2,63 @@
 
 use lopdf::{Document as LopdfDoc, Object, ObjectId};
 
-pub(crate) fn resolve_page_dimensions(pdf: &LopdfDoc, page_id: ObjectId) -> (f32, f32) {
-    if let Ok(page_dict) = pdf.get_dictionary(page_id) {
-        for key in [b"CropBox".as_slice(), b"MediaBox".as_slice()] {
-            if let Ok(obj) = page_dict.get(key) {
-                if let Ok((_, resolved)) = pdf.dereference(obj) {
-                    if let Ok(arr) = resolved.as_array() {
-                        if arr.len() >= 4 {
-                            let x0 = as_f32(&arr[0]).unwrap_or(0.0);
-                            let y0 = as_f32(&arr[1]).unwrap_or(0.0);
-                            let x1 = as_f32(&arr[2]).unwrap_or(595.0);
-                            let y1 = as_f32(&arr[3]).unwrap_or(842.0);
-                            return ((x1 - x0).abs(), (y1 - y0).abs());
-                        }
-                    }
-                }
+/// Where a page's content lands once displayed.
+pub(crate) struct PageGeometry {
+    /// Width and height in reading orientation (swapped for a quarter turn).
+    pub(crate) width: f32,
+    pub(crate) height: f32,
+    /// Initial CTM mapping user space to the reading-oriented page with origin (0, 0).
+    pub(crate) ctm: [f32; 6],
+}
+
+/// Looks up a page attribute, following `/Parent` for inheritable keys
+/// (`/MediaBox`, `/CropBox`).
+fn inherited_attr<'a>(pdf: &'a LopdfDoc, page_id: ObjectId, key: &[u8]) -> Option<&'a Object> {
+    let mut dict = pdf.get_dictionary(page_id).ok()?;
+    for _ in 0..32 {
+        if let Ok(obj) = dict.get(key) {
+            return pdf.dereference(obj).ok().map(|(_, o)| o);
+        }
+        let parent = dict.get(b"Parent").ok()?.as_reference().ok()?;
+        dict = pdf.get_dictionary(parent).ok()?;
+    }
+    None
+}
+
+/// Resolves the visible box of a page and an initial CTM that turns it by `quarter_turns`
+/// clockwise quarter turns, so text that runs vertically or upside down in user space ends
+/// up as upright, left-to-right lines. The turn is chosen from the text itself, not from
+/// `/Rotate`: producers use `/Rotate` both to make sideways text upright and to print
+/// upright landscape content sideways, so it says nothing reliable about reading direction.
+pub(crate) fn page_geometry(pdf: &LopdfDoc, page_id: ObjectId, quarter_turns: u8) -> PageGeometry {
+    let mut bx = [0.0, 0.0, 595.0, 842.0];
+    for key in [b"CropBox".as_slice(), b"MediaBox".as_slice()] {
+        if let Some(arr) = inherited_attr(pdf, page_id, key).and_then(|o| o.as_array().ok()) {
+            if arr.len() >= 4 {
+                let v: Vec<f32> = arr[..4].iter().map(|o| as_f32(o).unwrap_or(0.0)).collect();
+                bx = [
+                    v[0].min(v[2]),
+                    v[1].min(v[3]),
+                    v[0].max(v[2]),
+                    v[1].max(v[3]),
+                ];
+                break;
             }
         }
     }
-    (595.0, 842.0)
+    let (w, h) = (bx[2] - bx[0], bx[3] - bx[1]);
+    let origin = [1.0, 0.0, 0.0, 1.0, -bx[0], -bx[1]];
+    let (rotation, width, height) = match quarter_turns % 4 {
+        1 => ([0.0, -1.0, 1.0, 0.0, 0.0, w], h, w),
+        2 => ([-1.0, 0.0, 0.0, -1.0, w, h], w, h),
+        3 => ([0.0, 1.0, -1.0, 0.0, h, 0.0], h, w),
+        _ => ([1.0, 0.0, 0.0, 1.0, 0.0, 0.0], w, h),
+    };
+    PageGeometry {
+        width,
+        height,
+        ctm: mul_matrix(origin, rotation),
+    }
 }
 
 pub(crate) fn read_stream_bytes(stream: &lopdf::Stream) -> Option<Vec<u8>> {

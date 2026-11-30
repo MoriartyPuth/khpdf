@@ -10,7 +10,7 @@ use crate::layout::reconstruct_blocks;
 use crate::model::{Document, ExtractOptions, FontReport, Page};
 use crate::pdf::content::SpanCollector;
 use crate::pdf::font::ResolvedFont;
-use crate::pdf::objects::{prefer_xref_object_versions, resolve_page_dimensions};
+use crate::pdf::objects::{page_geometry, prefer_xref_object_versions};
 use crate::pdf::overprint::drop_overprinted_spans;
 use crate::pdf::resources::collect_page_resources;
 
@@ -52,7 +52,7 @@ pub(crate) fn extract_single_page(
     options: &ExtractOptions,
     font_cache: &mut HashMap<ObjectId, ResolvedFont>,
 ) -> Result<Page> {
-    let (width, height) = resolve_page_dimensions(pdf, page_id);
+    let upright = page_geometry(pdf, page_id, 0);
     let mut warnings = Vec::new();
 
     let (fonts, xobjects) = collect_page_resources(pdf, page_id, options, font_cache);
@@ -71,7 +71,10 @@ pub(crate) fn extract_single_page(
     font_reports.sort_by(|a, b| a.resource_name.cmp(&b.resource_name));
 
     for report in &font_reports {
-        if !report.has_to_unicode && report.detected_legacy_family.is_none() && !report.has_embedded_font {
+        if !report.has_to_unicode
+            && report.detected_legacy_family.is_none()
+            && !report.has_embedded_font
+        {
             warnings.push(format!(
                 "Font '{}' ({}) has neither /ToUnicode nor an embedded font stream; fallback encoding used.",
                 report.resource_name, report.base_font
@@ -85,8 +88,8 @@ pub(crate) fn extract_single_page(
             warnings.push(format!("Failed to decode page content stream: {err}"));
             return Ok(Page {
                 number: page_num,
-                width,
-                height,
+                width: upright.width,
+                height: upright.height,
                 needs_ocr: false,
                 blocks: Vec::new(),
                 fonts: font_reports,
@@ -95,25 +98,33 @@ pub(crate) fn extract_single_page(
         }
     };
 
-    let mut collector = SpanCollector {
-        pdf,
-        options,
-        font_cache,
-        spans: Vec::new(),
-        image_draws: 0,
-        warnings: &mut warnings,
-        last_cid_font: None,
-        rescued_glyph_strings: 0,
-        syllable_text: String::new(),
-    };
-    collector.interpret_stream(&content_bytes, &fonts, &xobjects, [1.0, 0.0, 0.0, 1.0, 0.0, 0.0], 0);
+    // First pass in user space. If most text runs vertically or upside down (sideways
+    // landscape pages), read the page again turned so that text is horizontal.
+    let mut pass_warnings = Vec::new();
+    let mut collector = SpanCollector::new(pdf, options, font_cache, &mut pass_warnings);
+    collector.interpret_stream(&content_bytes, &fonts, &xobjects, upright.ctm, 0);
+    let mut geometry = upright;
+    let turns = collector.dominant_quarter_turns();
+    if turns != 0 {
+        drop(collector);
+        pass_warnings.clear();
+        geometry = page_geometry(pdf, page_id, turns);
+        collector = SpanCollector::new(pdf, options, font_cache, &mut pass_warnings);
+        collector.interpret_stream(&content_bytes, &fonts, &xobjects, geometry.ctm, 0);
+    }
+    let (width, height) = (geometry.width, geometry.height);
 
     let rescued = collector.rescued_glyph_strings;
+    let image_draws = collector.image_draws;
     let mut spans = collector.spans;
+    warnings.append(&mut pass_warnings);
     let overprints = drop_overprinted_spans(&mut spans);
     if std::env::var_os("KHPDF_DEBUG_SPANS").is_some() {
         for s in &spans {
-            eprintln!("{:8.2} {:8.2}-{:8.2} {:5.1} {:?} {:?} {}", s.y0, s.x0, s.x1, s.font_size, s.text, s.recovery_methods, s.font_name);
+            eprintln!(
+                "{:8.2} {:8.2}-{:8.2} {:5.1} {:?} {:?} {}",
+                s.y0, s.x0, s.x1, s.font_size, s.text, s.recovery_methods, s.font_name
+            );
         }
     }
     for span in &mut spans {
@@ -122,7 +133,12 @@ pub(crate) fn extract_single_page(
             None => resolve_visual_prebase(&span.text),
         };
     }
-    let image_draws = collector.image_draws;
+    if turns != 0 {
+        warnings.push(format!(
+            "Text runs sideways on this page; read it rotated {} degrees.",
+            u16::from(turns) * 90
+        ));
+    }
     if overprints > 0 {
         warnings.push(format!(
             "{overprints} overprinted duplicate text fragment(s) (shadow/fake-bold) dropped."

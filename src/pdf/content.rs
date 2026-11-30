@@ -7,7 +7,9 @@ use lopdf::{Document as LopdfDoc, Object, ObjectId};
 
 use crate::model::{ExtractOptions, RecoveryMethod, TextSpan};
 use crate::pdf::font::ResolvedFont;
-use crate::pdf::objects::{as_bytes, as_f32, as_name, mul_matrix, parse_matrix, read_stream_bytes, transform_point};
+use crate::pdf::objects::{
+    as_bytes, as_f32, as_name, mul_matrix, parse_matrix, read_stream_bytes, transform_point,
+};
 use crate::pdf::resources::extract_resources_from_dict;
 
 #[derive(Clone, Copy)]
@@ -50,9 +52,48 @@ pub(crate) struct SpanCollector<'a> {
     pub(crate) rescued_glyph_strings: usize,
     /// Text decoded since the last base consonant, across string boundaries.
     pub(crate) syllable_text: String,
+    /// Characters drawn per baseline direction: right, up, left, down.
+    pub(crate) direction_votes: [usize; 4],
 }
 
 impl<'a> SpanCollector<'a> {
+    pub(crate) fn new(
+        pdf: &'a LopdfDoc,
+        options: &'a ExtractOptions,
+        font_cache: &'a mut HashMap<ObjectId, ResolvedFont>,
+        warnings: &'a mut Vec<String>,
+    ) -> Self {
+        Self {
+            pdf,
+            options,
+            font_cache,
+            spans: Vec::new(),
+            image_draws: 0,
+            warnings,
+            last_cid_font: None,
+            rescued_glyph_strings: 0,
+            syllable_text: String::new(),
+            direction_votes: [0; 4],
+        }
+    }
+
+    /// Clockwise quarter turns that make most of the page's text run left to right, if most
+    /// of it does not already.
+    pub(crate) fn dominant_quarter_turns(&self) -> u8 {
+        let total: usize = self.direction_votes.iter().sum();
+        let (best, &count) = self
+            .direction_votes
+            .iter()
+            .enumerate()
+            .max_by_key(|&(_, &n)| n)
+            .unwrap_or((0, &0));
+        if best == 0 || total < 20 || count * 10 < total * 6 {
+            0
+        } else {
+            best as u8
+        }
+    }
+
     pub(crate) fn interpret_stream(
         &mut self,
         stream_bytes: &[u8],
@@ -274,7 +315,8 @@ impl<'a> SpanCollector<'a> {
         let tx = -(tj / 1000.0) * ts.font_size * scale;
         // Large negative TJ spacing (> ~250/1000 em) represents a visual word space.
         if tj <= -250.0 {
-            let [x0, y0] = transform_point(mul_matrix(ts.tm, [1.0, 0.0, 0.0, 1.0, 0.0, 0.0]), 0.0, 0.0);
+            let [x0, y0] =
+                transform_point(mul_matrix(ts.tm, [1.0, 0.0, 0.0, 1.0, 0.0, 0.0]), 0.0, 0.0);
             let effective_size = (ts.font_size * ts.tm[3].hypot(ts.tm[2])).max(1.0);
             // Word positions Khmer subscripts by stepping back under the base and then forward
             // again; that forward step only returns to text already drawn, so it is no space.

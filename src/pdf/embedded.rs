@@ -82,7 +82,9 @@ pub fn inspect_embedded_font(font_bytes: &[u8]) -> EmbeddedFontInfo {
             let cp = 0x1780u32 + offset;
             let gid = (base_gid as u32).wrapping_add(offset) as u16;
             if let Some(ch) = char::from_u32(cp) {
-                gid_map.entry(gid).or_insert_with(|| (ch.to_string(), RecoveryMethod::FontCmap));
+                gid_map
+                    .entry(gid)
+                    .or_insert_with(|| (ch.to_string(), RecoveryMethod::FontCmap));
             }
         }
     }
@@ -152,7 +154,9 @@ pub(crate) fn find_khmer_base_gid(gid_map: &HashMap<u16, (String, RecoveryMethod
             continue;
         }
         let mut chars = text.chars();
-        let (Some(c), None) = (chars.next(), chars.next()) else { continue };
+        let (Some(c), None) = (chars.next(), chars.next()) else {
+            continue;
+        };
         let cp = c as i64;
         // Letters, vowels and signs share one sequential run; digits and symbols are often
         // placed elsewhere in the glyph order, so they neither vote nor get inferred.

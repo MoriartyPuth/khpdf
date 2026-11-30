@@ -95,7 +95,11 @@ pub(crate) fn build_resolved_font(
     let mut font_program = None;
 
     if let Some(fd) = descriptor_dict {
-        for key in [b"FontFile2".as_slice(), b"FontFile3".as_slice(), b"FontFile".as_slice()] {
+        for key in [
+            b"FontFile2".as_slice(),
+            b"FontFile3".as_slice(),
+            b"FontFile".as_slice(),
+        ] {
             if let Ok(ff_obj) = fd.get(key) {
                 if let Ok((_, resolved_ff)) = pdf.dereference(ff_obj) {
                     if let Ok(stream) = resolved_ff.as_stream() {
@@ -117,9 +121,14 @@ pub(crate) fn build_resolved_font(
 
     let code_to_gid = |code: u32| -> Option<u16> {
         if is_cid {
-            cid_to_gid.is_none().then(|| u16::try_from(code).ok()).flatten()
+            cid_to_gid
+                .is_none()
+                .then(|| u16::try_from(code).ok())
+                .flatten()
         } else {
-            u8::try_from(code).ok().and_then(|b| symbol_code_to_gid.get(&b).copied())
+            u8::try_from(code)
+                .ok()
+                .and_then(|b| symbol_code_to_gid.get(&b).copied())
         }
     };
     if (is_cid || !symbol_code_to_gid.is_empty())
@@ -169,7 +178,9 @@ pub(crate) fn parse_cid_to_gid_map(pdf: &LopdfDoc, cid_dict: &Dictionary) -> Opt
     let bytes = read_stream_bytes(stream)?;
     Some(
         bytes
-            .chunks_exact(2)
+            .as_chunks::<2>()
+            .0
+            .iter()
             .map(|pair| u16::from_be_bytes([pair[0], pair[1]]))
             .collect(),
     )
@@ -197,8 +208,12 @@ pub(crate) fn khmer_os_template_applies(
     }
     let (mut compared, mut agreed) = (0usize, 0usize);
     for (&code, mapped) in to_unicode {
-        let Some(gid) = code_to_gid(code) else { continue };
-        let Some(expected) = khmer_os_glyph(gid) else { continue };
+        let Some(gid) = code_to_gid(code) else {
+            continue;
+        };
+        let Some(expected) = khmer_os_glyph(gid) else {
+            continue;
+        };
         if expected.chars().count() != 1 || mapped.chars().count() != 1 {
             continue;
         }
@@ -210,7 +225,10 @@ pub(crate) fn khmer_os_template_applies(
     compared >= 5 && agreed * 10 >= compared * 8
 }
 
-pub(crate) fn parse_encoding(pdf: &LopdfDoc, dict: &Dictionary) -> (Option<String>, HashMap<u8, String>) {
+pub(crate) fn parse_encoding(
+    pdf: &LopdfDoc,
+    dict: &Dictionary,
+) -> (Option<String>, HashMap<u8, String>) {
     let mut enc_name = None;
     let mut differences = HashMap::new();
 

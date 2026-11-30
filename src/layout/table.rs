@@ -50,5 +50,8 @@ pub(crate) fn build_table(rows_lines: &[VisualLine]) -> Block {
     }
 
     let headers = grid.remove(0);
-    Block::Table { headers, rows: grid }
+    Block::Table {
+        headers,
+        rows: grid,
+    }
 }

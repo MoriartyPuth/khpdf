@@ -54,7 +54,10 @@ impl ResolvedFont {
                 .split_codes(bytes)
                 .into_iter()
                 .map(|code| {
-                    let raw = self.legacy_raw_char(code).map(String::from).unwrap_or_default();
+                    let raw = self
+                        .legacy_raw_char(code)
+                        .map(String::from)
+                        .unwrap_or_default();
                     (code, raw, method, self.char_width(code))
                 })
                 .collect();
@@ -64,7 +67,14 @@ impl ResolvedFont {
         if self.is_misencoded_single_byte_ascii(bytes) {
             return bytes
                 .iter()
-                .map(|&b| (b as u32, (b as char).to_string(), RecoveryMethod::PdfEncoding, 500.0))
+                .map(|&b| {
+                    (
+                        b as u32,
+                        (b as char).to_string(),
+                        RecoveryMethod::PdfEncoding,
+                        500.0,
+                    )
+                })
                 .collect();
         }
         let mut out = Vec::with_capacity(codes.len());
@@ -122,7 +132,7 @@ impl ResolvedFont {
             && bytes.iter().all(|b| (0x20..=0x7E).contains(b))
             // An odd-length string leaves a trailing one-byte code; only the full pairs count.
             && bytes
-                .chunks_exact(2)
+                .as_chunks::<2>().0.iter()
                 .map(|pair| u16::from_be_bytes([pair[0], pair[1]]) as u32)
                 .all(|c| c >= num_glyphs as u32 && !self.to_unicode.contains_key(&c))
             && bytes.len() >= 2
@@ -163,7 +173,8 @@ impl ResolvedFont {
         // Codes of simple (non-CID) fonts are not glyph IDs; they reach the embedded-font
         // tables only through a symbolic font's own code -> glyph cmap.
         let font_derived = if self.is_cid {
-            self.glyph_id(code).and_then(|gid| self.gid_to_unicode.get(&gid))
+            self.glyph_id(code)
+                .and_then(|gid| self.gid_to_unicode.get(&gid))
         } else {
             u8::try_from(code)
                 .ok()

@@ -1,7 +1,5 @@
 //! PostScript glyph names and single-byte base encodings to Unicode.
 
-
-
 /// Converts standard PostScript glyph names (e.g. `uni1780`, `uni17D2179A`, `u1780`, `space`)
 /// into Unicode strings.
 pub fn glyph_name_to_unicode(name: &str) -> Option<String> {
@@ -11,7 +9,7 @@ pub fn glyph_name_to_unicode(name: &str) -> Option<String> {
     if let Some(hex_body) = base.strip_prefix("uni") {
         if hex_body.len() >= 4 && hex_body.len() % 4 == 0 {
             let mut out = String::new();
-            for chunk in hex_body.as_bytes().chunks_exact(4) {
+            for chunk in hex_body.as_bytes().as_chunks::<4>().0 {
                 let s = std::str::from_utf8(chunk).ok()?;
                 let cp = u32::from_str_radix(s, 16).ok()?;
                 out.push(char::from_u32(cp)?);
@@ -80,6 +78,9 @@ mod tests {
     #[test]
     fn parses_glyph_names() {
         assert_eq!(glyph_name_to_unicode("uni1780").as_deref(), Some("ក"));
-        assert_eq!(glyph_name_to_unicode("uni17D2179A.below").as_deref(), Some("្រ"));
+        assert_eq!(
+            glyph_name_to_unicode("uni17D2179A.below").as_deref(),
+            Some("្រ")
+        );
     }
 }

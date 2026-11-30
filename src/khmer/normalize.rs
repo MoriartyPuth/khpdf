@@ -3,8 +3,8 @@
 use unicode_normalization::UnicodeNormalization;
 
 use crate::khmer::chars::{
-    is_base, is_consonant, is_dependent_vowel, is_khmer_char, is_pre_base_vowel, is_register_shifter,
-    is_trailing_sign, is_zero_width,
+    is_base, is_consonant, is_dependent_vowel, is_khmer_char, is_pre_base_vowel,
+    is_register_shifter, is_trailing_sign, is_zero_width,
 };
 use crate::khmer::visual::reattach_subscript_below_vowels;
 
@@ -114,7 +114,9 @@ fn consume_cluster(
         if c == '\u{17D2}' && i + 1 < n && is_consonant(chars[i + 1]) {
             // A `្រ` after a vowel or sign is a visually pre-base `្រ` belonging to the next
             // syllable. Other subscripts drawn after the vowel (`សា្ថ`) belong to this one.
-            if chars[i + 1] == '\u{179A}' && (!cluster.vowels.is_empty() || !cluster.signs.is_empty()) {
+            if chars[i + 1] == '\u{179A}'
+                && (!cluster.vowels.is_empty() || !cluster.signs.is_empty())
+            {
                 break;
             }
             cluster.coengs.push((c, chars[i + 1]));
@@ -131,7 +133,13 @@ fn consume_cluster(
         } else if is_trailing_sign(c) {
             cluster.signs.push(c);
             i += 1;
-        } else if is_zero_width(c) && i + 1 < n && (chars[i + 1] == '\u{17D2}' || is_dependent_vowel(chars[i + 1]) || is_register_shifter(chars[i + 1]) || is_trailing_sign(chars[i + 1])) {
+        } else if is_zero_width(c)
+            && i + 1 < n
+            && (chars[i + 1] == '\u{17D2}'
+                || is_dependent_vowel(chars[i + 1])
+                || is_register_shifter(chars[i + 1])
+                || is_trailing_sign(chars[i + 1]))
+        {
             // Strip zero-width joiner/space breaking a single syllable cluster.
             i += 1;
         } else {
@@ -148,7 +156,11 @@ fn emit_cluster(cluster: &mut KhmerCluster, out: &mut String) {
         cluster.vowels.iter().position(|&c| c == '\u{17C1}'),
         cluster.vowels.iter().position(|&c| c == '\u{17B6}'),
     ) {
-        let (hi, lo) = if pos_e > pos_aa { (pos_e, pos_aa) } else { (pos_aa, pos_e) };
+        let (hi, lo) = if pos_e > pos_aa {
+            (pos_e, pos_aa)
+        } else {
+            (pos_aa, pos_e)
+        };
         cluster.vowels.remove(hi);
         cluster.vowels.remove(lo);
         cluster.vowels.push('\u{17C4}');
@@ -166,10 +178,12 @@ fn emit_cluster(cluster: &mut KhmerCluster, out: &mut String) {
     // Fonts draw two-part vowels as a pre-base `េ` glyph plus a tail glyph that maps to the
     // full vowel (ើ ឿ ៀ ោ ៅ); the stray `េ` is redundant.
     if cluster.vowels.contains(&'\u{17C1}')
-        && cluster
-            .vowels
-            .iter()
-            .any(|c| matches!(c, '\u{17BE}' | '\u{17BF}' | '\u{17C0}' | '\u{17C4}' | '\u{17C5}'))
+        && cluster.vowels.iter().any(|c| {
+            matches!(
+                c,
+                '\u{17BE}' | '\u{17BF}' | '\u{17C0}' | '\u{17C4}' | '\u{17C5}'
+            )
+        })
     {
         cluster.vowels.retain(|&c| c != '\u{17C1}');
     }
@@ -178,17 +192,17 @@ fn emit_cluster(cluster: &mut KhmerCluster, out: &mut String) {
     // vowel sits above, so they decode as ុ. A syllable cannot carry ុ plus an upper vowel,
     // so restore the shifter: ៉ for the consonants that take it, ៊ otherwise.
     if cluster.registers.is_empty()
-        && cluster
-            .vowels
-            .iter()
-            .any(|c| matches!(c, '\u{17B7}' | '\u{17B8}' | '\u{17B9}' | '\u{17BA}' | '\u{17BE}'))
+        && cluster.vowels.iter().any(|c| {
+            matches!(
+                c,
+                '\u{17B7}' | '\u{17B8}' | '\u{17B9}' | '\u{17BA}' | '\u{17BE}'
+            )
+        })
     {
         if let Some(pos) = cluster.vowels.iter().position(|&c| c == '\u{17BB}') {
             cluster.vowels.remove(pos);
-            let shifter = if matches!(
-                cluster.base,
-                'ង' | 'ញ' | 'ន' | 'ម' | 'យ' | 'រ' | 'វ' | 'ប'
-            ) {
+            let shifter = if matches!(cluster.base, 'ង' | 'ញ' | 'ន' | 'ម' | 'យ' | 'រ' | 'វ' | 'ប')
+            {
                 '\u{17C9}'
             } else {
                 '\u{17CA}'
@@ -238,10 +252,22 @@ mod tests {
     fn resolves_marked_visual_prebase_glyphs() {
         let m = VISUAL_PREBASE_MARK;
         // ក្រ drawn as [្រ][ក]; ោ drawn as [េ][ក][ា]; ៀ drawn as [េ][រ][ៀ-tail].
-        assert_eq!(normalize_khmer_text(&resolve_visual_prebase(&format!("ចំ{m}្រកប"))), "ចំក្រប");
-        assert_eq!(normalize_khmer_text(&resolve_visual_prebase(&format!("ការ{m}េរៀប"))), "ការរៀប");
-        assert_eq!(normalize_khmer_text(&resolve_visual_prebase(&format!("{m}េ{m}្រគាះ"))), "គ្រោះ");
-        assert_eq!(normalize_khmer_text(&resolve_visual_prebase(&format!("{m}ែខ្មរ"))), "ខ្មែរ");
+        assert_eq!(
+            normalize_khmer_text(&resolve_visual_prebase(&format!("ចំ{m}្រកប"))),
+            "ចំក្រប"
+        );
+        assert_eq!(
+            normalize_khmer_text(&resolve_visual_prebase(&format!("ការ{m}េរៀប"))),
+            "ការរៀប"
+        );
+        assert_eq!(
+            normalize_khmer_text(&resolve_visual_prebase(&format!("{m}េ{m}្រគាះ"))),
+            "គ្រោះ"
+        );
+        assert_eq!(
+            normalize_khmer_text(&resolve_visual_prebase(&format!("{m}ែខ្មរ"))),
+            "ខ្មែរ"
+        );
     }
 
     #[test]

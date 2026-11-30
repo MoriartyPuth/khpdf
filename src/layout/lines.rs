@@ -37,10 +37,7 @@ pub(crate) fn group_into_lines(spans: &[TextSpan], normalize_khmer: bool) -> Vec
         .collect();
 
     // Sort top-to-bottom (higher PDF Y first), then left-to-right.
-    items.sort_by(|a, b| {
-        b.y.total_cmp(&a.y)
-            .then_with(|| a.x0.total_cmp(&b.x0))
-    });
+    items.sort_by(|a, b| b.y.total_cmp(&a.y).then_with(|| a.x0.total_cmp(&b.x0)));
 
     let mut raw_lines: Vec<Vec<LineSpan>> = Vec::new();
     for item in items {
@@ -72,7 +69,10 @@ pub(crate) fn group_into_lines(spans: &[TextSpan], normalize_khmer: bool) -> Vec
             for span in line {
                 if let Some((_cx0, cx1, ctext)) = cells.last_mut() {
                     let gap = span.x0 - *cx1;
-                    if gap >= cell_gap_threshold && !ctext.trim().is_empty() && !span.text.trim().is_empty() {
+                    if gap >= cell_gap_threshold
+                        && !ctext.trim().is_empty()
+                        && !span.text.trim().is_empty()
+                    {
                         cells.push((span.x0, span.x1, span.text));
                     } else {
                         // Khmer marks word breaks with explicit spaces, not positioning.
