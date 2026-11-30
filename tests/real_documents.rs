@@ -257,3 +257,30 @@ fn sideways_pages_read_along_text() {
         assert!(md.contains("សៀវភៅណែនាំអំពីសមភាព"), "{md}");
     }
 }
+
+/// Tables drawn as one stretched string per row (LICADHO), centred headers over
+/// left-aligned data, and header-only columns (World Bank acronyms).
+#[test]
+fn table_columns_line_up() {
+    if let Some(pdf) = sample("licadho-prisons-2004-kh.pdf") {
+        let md = markdown(&pdf, &[17, 37]);
+        assert_contains_all(
+            &md,
+            &[
+                "| ពន្ធនាគារ | ២០០២ | ២០០៣ | ២០០៤ | សរុប |",
+                "| ម១ | ១៧ | ១៣ | ២២ | ៥២ |",
+                "| ប្រភេទម្ហូបអាហារ | បរិមាណ |",
+                "| អង្ករ | ៥៥០ ក្រាម |",
+            ],
+        );
+        // Justified paragraphs keep their word breaks.
+        assert!(markdown(&pdf, &[11]).contains("ឆ្នាំ ២០០៤ របស់លីកាដូ"));
+    }
+    if let Some(pdf) = sample("wb-khmer.pdf") {
+        let md = markdown(&pdf, &[4]);
+        assert!(
+            md.contains("| ADB | Asian Development Bank | ធនាគារអភិវឌ្ឍន៍អាស៊ី |"),
+            "{md}"
+        );
+    }
+}

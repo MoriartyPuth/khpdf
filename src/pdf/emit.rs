@@ -84,6 +84,9 @@ impl SpanCollector<'_> {
                     && chunk.chars().all(char::is_whitespace)
                     && !current.0.trim().is_empty()
                 {
+                    // Keep the space on the closing segment: if the segments are rejoined
+                    // (a justified line, not a table), the word break survives.
+                    current.0.push_str(&chunk);
                     segments.push((String::new(), total_advance, total_advance));
                 } else {
                     current.0.push_str(&chunk);
