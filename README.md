@@ -31,19 +31,35 @@ libraries, works offline.
 ## Use
 
 ```bash
-khpdf report.pdf                          # Markdown to the terminal
-khpdf report.pdf -o report.md             # ... or to a file
-khpdf report.pdf --format json --pretty   # structured JSON
-khpdf report.pdf --pages 1-3,5 --page-markers
-khpdf report.pdf --inspect-fonts          # what fonts are inside, and how each is decoded
+khpdf report.pdf                      # Markdown in the terminal
+khpdf report.pdf -o report.md         # save it; the format follows the file name
+khpdf report.pdf -o report.txt        # plain text, no Markdown symbols
+khpdf report.pdf -o report.json       # structured JSON
+khpdf *.pdf -o out/                   # many PDFs into a folder
+khpdf docs/ -o out/ -r                # a whole folder, subfolders too
+khpdf report.pdf --pages 1-3,5        # only some pages
 ```
 
-Markdown keeps headings, paragraphs, numbered lists and tables. JSON adds, per page, the
-size, whether it needs OCR, every font with its encoding, and warnings:
+Each file gets a one-line summary, and scanned PDFs are pointed out:
+
+```
+$ khpdf pdfs/ -o out/
+✓ pdfs/adb-outlook-2017.pdf → out/adb-outlook-2017.md  (3 pages, 3,085 Khmer characters)
+✓ pdfs/moh-notice.pdf → out/moh-notice.md  (2 pages, 0 Khmer characters)
+  note: this PDF is scanned images with no text layer; it needs OCR, which khpdf does not do
+2 of 2 PDFs converted into out/
+```
+
+Markdown keeps headings, paragraphs, numbered lists and tables. Plain text drops the Markdown
+symbols and separates table cells with tabs. JSON adds, per page, the size, whether it needs
+OCR, every font with its encoding, and warnings:
 
 ```json
 {"type": "paragraph", "text": "Public Disclosure Authorized  ការរៀបចំក្របខ័ណ្ឌគ្រប់គ្រងបរិស្ថាន និងសង្គម"}
 ```
+
+Run `khpdf --help` for every option. `--inspect-fonts` shows which fonts a PDF uses and how
+each one is decoded, which is the first thing to check when a document comes out wrong.
 
 As a library:
 
@@ -53,7 +69,7 @@ khpdf = { git = "https://github.com/MoriartyPuth/khpdf" }
 ```
 
 ```rust
-use khpdf::{extract_pdf, render_markdown, ExtractOptions};
+use khpdf::{extract_pdf, render_markdown, ExtractOptions}; // also render_text, render_json
 
 let options = ExtractOptions::default();
 let doc = extract_pdf("report.pdf", &options)?;
@@ -129,7 +145,7 @@ every extracted text fragment with its position, font and recovery method.
 <summary>Code layout</summary>
 
 ```
-src/main.rs              CLI
+src/main.rs              CLI: files, folders, output naming, summaries
 src/lib.rs               public API: extract_pdf, extract_pdf_bytes, render_*
 src/model.rs             Document / Page / Block / TextSpan types
 src/pdf/

@@ -9,7 +9,7 @@ pub enum KhpdfError {
     #[error("PDF parsing error: {0}")]
     Pdf(#[from] lopdf::Error),
 
-    #[error("Invalid page specification '{0}'")]
+    #[error("invalid pages `{0}`: use page numbers and ranges like 1,3-5")]
     InvalidPageRange(String),
 
     #[error("Serialization error: {0}")]
