@@ -170,37 +170,6 @@ pip install dist/khmerpdf-*macosx*.whl && python -m unittest discover -s python/
 twine upload dist/*                               # publish to PyPI
 ```
 
-<details>
-<summary>Code layout</summary>
-
-```
-src/main.rs              CLI entry point (calls src/cli.rs)
-src/cli.rs               CLI: files, folders, output naming, summaries
-src/lib.rs               public API: extract_pdf, extract_pdf_bytes, render_*
-src/model.rs             Document / Page / Block / TextSpan types
-src/pdf/
-  extract.rs             per-page pipeline: resources -> spans -> cleanup -> layout
-  content.rs             content-stream interpreter (text state, operators, XObjects)
-  emit.rs                glyph runs -> positioned spans, stream-order joining
-  overprint.rs           drops text drawn twice
-  resources.rs           page/form resources, sibling font subsets
-  font_dict.rs           PDF font dictionary -> ResolvedFont
-  font.rs                ResolvedFont: code -> Unicode decoding priority
-  tounicode.rs           /ToUnicode CMap parser
-  embedded.rs            embedded TrueType/OpenType: cmap, post, widths
-  gsub.rs                reverse GSUB, inferred ្ / ា glyphs
-  glyph_names.rs         PostScript glyph names, single-byte encodings
-  khmer_os_glyphs.rs     built-in Khmer OS glyph layout
-  objects.rs             lopdf helpers, matrices, page geometry
-src/khmer/               character classes, visual-order repair, normalization, Limon
-src/layout/              lines, headings and lists, tables
-src/render/              Markdown and JSON output
-web/                     WebAssembly crate, the project site and docs (web/www/docs)
-python/                  Python package khmerpdf (import khpdf): bindings, wrapper, tests
-```
-
-</details>
-
 ## License
 
 [Apache-2.0](LICENSE)
