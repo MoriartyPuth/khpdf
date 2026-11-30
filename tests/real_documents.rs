@@ -197,3 +197,22 @@ fn adb_cps_2011_baseline() {
     let md = markdown(&pdf, &[]);
     assert!(md.contains("ការទទួលបានការផ្គត់ផ្គង់ទឹកស្អាត"));
 }
+
+/// LICADHO 2004 prison report (Khmer): five Limon variants, each split into one-byte and
+/// two-byte subsets, with Greek `μ` in /ToUnicode and `:` typed as a quotation mark.
+#[test]
+fn licadho_2004_limon_variants() {
+    let Some(pdf) = sample("licadho-prisons-2004-kh.pdf") else { return };
+    let md = markdown(&pdf, &[]);
+    assert_contains_all(
+        &md,
+        &[
+            "សិទ្ធិមនុស្ស និងពន្ធនាគារកម្ពុជា",
+            "ស្ថានភាពពន្ធនាគារឆ្នាំ ២០០៤",
+            "សម្ព័ន្ធខ្មែរជំរឿននិងការពារសិទ្ធិមនុស្ស",
+            "ចែងថា  \"កុមារអាយុក្រោម ៦ ឆ្នាំ",
+        ],
+    );
+    assert!(!md.contains("ខែរជំរឿន"), "lost ្ម in ខ្មែរ");
+    assert_eq!(md.matches('\u{FFFD}').count(), 0);
+}

@@ -95,8 +95,25 @@ fn is_limon_shifter(c: char) -> bool {
 }
 
 /// Decodes a Limon-encoded string into normalized Khmer Unicode.
+/// Some producers label Limon glyphs in `/ToUnicode` with a lookalike of the Latin-1 slot
+/// character (Greek `μ` U+03BC for the micro sign `µ` U+00B5, which Limon draws as `្ម`).
+fn fold_lookalike(c: char) -> char {
+    match c {
+        '\u{03BC}' => '\u{00B5}',
+        other => other,
+    }
+}
+
 pub fn decode_limon(input: &str) -> String {
-    let mut chars: Vec<char> = input.chars().collect();
+    let mut chars: Vec<char> = input.chars().map(fold_lookalike).collect();
+
+    // `:` is the register sign ៉, which always follows a consonant. After a space or at the
+    // start it is the author typing a quotation mark (`Ecgfa  :kumar` = ចែងថា "កុមារ).
+    for k in 0..chars.len() {
+        if chars[k] == ':' && (k == 0 || chars[k - 1].is_whitespace()) {
+            chars[k] = '"';
+        }
+    }
 
     // Step 0: Limon has no short ញ glyph; before a subscript it is drawn as `B` + `a`
     // (`Ba©b;` = បញ្ចប់, `GnusBaØa` = អនុសញ្ញា). Collapse it to the regular ញ key `j`.
@@ -369,5 +386,10 @@ mod tests {
         assert_eq!(decode_limon("karbBa©b;kargar"), "ការបញ្ចប់ការងារ");
         assert_eq!(decode_limon("GnusBaØaelx"), "អនុសញ្ញាលេខ");
         assert_eq!(decode_limon("R)ak;QñÜl"), "ប្រាក់ឈ្នួល");
+        // Greek mu in place of the micro sign (LICADHO 2004 report).
+        assert_eq!(decode_limon("Exμr"), "ខ្មែរ");
+        // `:` after a space is a quotation mark, after a consonant it is ៉.
+        assert_eq!(decode_limon("Ecgfa :kumar"), "ចែងថា \"កុមារ");
+        assert_eq!(decode_limon("b:uN"), "ប៉ុណ");
     }
 }
