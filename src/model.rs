@@ -42,6 +42,8 @@ pub enum RecoveryMethod {
     FontCmap,
     PostGlyphName,
     GsubReverse,
+    /// Built-in glyph layout of the Khmer OS font family.
+    KhmerOsTemplate,
     PdfEncoding,
     LegacyLimon,
     LegacyAbc,

@@ -2,7 +2,8 @@
 //!
 //! The PDFs are not checked in (size and licensing). They are read from `samples/` in the
 //! crate root, or from `KHPDF_SAMPLE_DIR` when set: `wb-khmer.pdf` (World Bank SEA DRM ESMF,
-//! Khmer) and `ilo-khmer.pdf` (ILO equality and non-discrimination training manual, Khmer).
+//! Khmer), `ilo-khmer.pdf` (ILO equality and non-discrimination training manual, Khmer), and
+//! Khmer translations published by ADB and UNDP (`adb-*.pdf`, `undp-hdr-2024.pdf`).
 //! Tests whose file is missing are skipped.
 
 use std::path::PathBuf;
@@ -65,6 +66,8 @@ fn world_bank_misencoded_strings() {
     let toc = markdown(&pdf, &[3]);
     assert!(toc.contains("..... 14"), "TOC leaders/page number lost:\n{toc}");
     let body = markdown(&pdf, &[10]);
+    // Footnote URLs: repeated adjacent letters must survive overprint detection.
+    assert!(body.contains("http://pdf.usaid.gov"), "footnote URL damaged:\n{body}");
     assert_contains_all(
         &body,
         &[
@@ -104,4 +107,93 @@ fn ilo_table_of_contents() {
             "ការបញ្ឈប់ការងារនៅពេលមានផ្ទៃពោះ",
         ],
     );
+}
+
+/// Word subset of Khmer OS with no cmap/GSUB at all: decoded through the built-in Khmer OS
+/// glyph layout instead of Word's faulty /ToUnicode.
+#[test]
+fn adb_digital_economy_khmer_os_template() {
+    let Some(pdf) = sample("adb-digital-economy.pdf") else { return };
+    let md = markdown(&pdf, &[1, 2]);
+    assert_contains_all(
+        &md,
+        &[
+            "ការបង្កើតមជ្ឈដ្ឋានអំណោយផលសម្រាប់សេដ្ឋកិច្ចឌីជីថល",
+            "ការបង្កើតវគ្គសិក្សាតាមប្រព័ន្ធអេឡិចត្រូនិក",
+            "តារាងមាតិកា",
+            "ព្រឹត្តិការណ៍សំខាន់ទី១",
+        ],
+    );
+}
+
+/// InDesign ligatures (`ភា`, `ទៅ`) followed by zero-width placeholders labelled with the
+/// absorbed vowel must not double it.
+#[test]
+fn undp_hdr_no_doubled_vowels() {
+    let Some(pdf) = sample("undp-hdr-2024.pdf") else { return };
+    let md = markdown(&pdf, &[2, 3]);
+    assert_contains_all(
+        &md,
+        &[
+            "ទិដ្ឋភាពទូទៅ",
+            "ការអភិវឌ្ឍមនុស្ស គឺការផ្តោតលើមនុស្ស",
+            "ក្លាយជារឿងនិទាន",
+            "វិសមភាពនៅតែចាក់ឬសយ៉ាងជ្រៅ",
+        ],
+    );
+    assert!(!md.contains("ាា"), "doubled ា in:\n{md}");
+}
+
+/// Symbolic one-byte TrueType subsets of Khmer OS (codes reach glyphs via U+F000 + code).
+#[test]
+fn adb_ado_2017_symbolic_simple_fonts() {
+    let Some(pdf) = sample("adb-ado-2017.pdf") else { return };
+    let md = markdown(&pdf, &[]);
+    assert_contains_all(
+        &md,
+        &[
+            "ធនាគារអភិវឌ្ឍន៍អាស៊ីព្យាករថាកំណើនសេដ្ឋកិច្ច",
+            "(០៦ មេសា ២០១៧)",
+        ],
+    );
+    assert_eq!(md.matches('\u{FFFD}').count(), 0);
+}
+
+/// Khmer MEF1 subsets that dropped `្` and `ា` from the cmap (inferred from GSUB roles),
+/// plus a sibling subset with no Khmer cmap at all.
+#[test]
+fn adb_cds_2014_inferred_coeng_and_aa() {
+    let Some(pdf) = sample("adb-cds-nr-2014.pdf") else { return };
+    let md = markdown(&pdf, &[]);
+    assert_contains_all(
+        &md,
+        &[
+            "ប្រទេសកម្ពុជាចាំបាច់ត្រូវពង្រីកមូលដ្ឋានសេដ្ឋ",
+            "លោកស្រី Cyn-Young",
+            "បានប្រកាសផ្សព្វផ្សាយ",
+            "មានភាពរឹងមាំ",
+        ],
+    );
+}
+
+/// Outline + fill drawing of the same line must be extracted once.
+#[test]
+fn adb_20yrs_book_no_overprinted_duplicates() {
+    let Some(pdf) = sample("adb-20yrs-book.pdf") else { return };
+    let md = markdown(&pdf, &[4]);
+    assert_contains_all(
+        &md,
+        &[
+            "@២០១២ ធនាគារអភិវឌ្ឍន៍អាស៊ី",
+            "រក្សាសិទ្ធិគ្រប់យ៉ាង។ ចេញផ្សាយនៅឆ្នាំ២០១២",
+        ],
+    );
+    assert!(!md.contains("អាស៊ី២០១២"), "duplicated line in:\n{md}");
+}
+
+#[test]
+fn adb_cps_2011_baseline() {
+    let Some(pdf) = sample("adb-cps-2011-ssa.pdf") else { return };
+    let md = markdown(&pdf, &[]);
+    assert!(md.contains("ការទទួលបានការផ្គត់ផ្គង់ទឹកស្អាត"));
 }
