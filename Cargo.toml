@@ -9,6 +9,7 @@ rust-version = "1.88"
 description = "Pure-Rust Khmer PDF-to-Markdown/JSON extractor with broken-CMap recovery, legacy-font decoding, and visual-to-logical Khmer Unicode normalization"
 license = "Apache-2.0"
 repository = "https://github.com/MoriartyPuth/khpdf"
+homepage = "https://moriartyputh.github.io/khpdf/"
 readme = "README.md"
 keywords = ["khmer", "pdf", "markdown", "unicode", "nlp"]
 categories = ["text-processing", "command-line-utilities"]
