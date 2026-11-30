@@ -284,3 +284,34 @@ fn table_columns_line_up() {
         );
     }
 }
+
+/// Word for Microsoft 365 (UN Human Rights Council, 2025) extracts cleanly, and scanned
+/// government announcements (iLovePDF) are flagged as needing OCR instead of yielding junk.
+#[test]
+fn modern_word_and_scanned_announcements() {
+    if let Some(pdf) = sample("un-hrc-2025.pdf") {
+        let md = markdown(&pdf, &[]);
+        assert_eq!(md.matches('\u{FFFD}').count(), 0);
+        assert!(
+            md.chars()
+                .filter(|c| ('\u{1780}'..='\u{17FF}').contains(c))
+                .count()
+                > 40_000
+        );
+    }
+    if let Some(pdf) = sample("gov-moh.pdf") {
+        let doc = extract_pdf_bytes(&pdf, &ExtractOptions::default()).expect("extract");
+        assert!(doc.pages.iter().all(|p| p.needs_ocr));
+    }
+}
+
+/// InDesign's empty placeholder glyphs are in logical order and must not be moved like
+/// visual pre-base glyphs (Peace Corps 2025 cover: ប្រចាំ, not បច្រាំ).
+#[test]
+fn indesign_placeholders_stay_in_place() {
+    let Some(pdf) = sample("peacecorps-2025.pdf") else {
+        return;
+    };
+    let md = markdown(&pdf, &[1]);
+    assert!(md.contains("របាយការណ៍ប្រចាំ"), "{md}");
+}

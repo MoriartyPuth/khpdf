@@ -80,13 +80,15 @@ impl ResolvedFont {
         let mut out = Vec::with_capacity(codes.len());
         for code in codes {
             let (mut text, method) = self.decode_code(code);
+            let width = self.char_width(code);
             // A glyph that on its own decodes to a pre-base vowel or `្រ` was drawn left of its
             // base: content streams are in visual order. Tag it so the reorder pass can move it
             // after the base consonant without guessing for text that was already logical.
-            if matches!(text.as_str(), "េ" | "ែ" | "ៃ" | "្រ") {
+            // Zero-width glyphs are excluded: InDesign's empty placeholders carry the absorbed
+            // letter in logical position, right after the cluster glyph that drew it.
+            if width > 0.0 && matches!(text.as_str(), "េ" | "ែ" | "ៃ" | "្រ") {
                 text.insert(0, VISUAL_PREBASE_MARK);
             }
-            let width = self.char_width(code);
             out.push((code, text, method, width));
         }
         out
