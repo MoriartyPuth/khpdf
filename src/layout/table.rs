@@ -19,28 +19,14 @@ pub(crate) fn find_table_run(lines: &[VisualLine], start: usize) -> usize {
 }
 
 pub(crate) fn build_table(rows_lines: &[VisualLine]) -> Block {
-    // Cluster column X-anchors across all rows so sparse cells stay aligned.
-    let mut anchors: Vec<f32> = Vec::new();
-    for line in rows_lines {
-        for (x0, _, _) in &line.cells {
-            if !anchors.iter().any(|&a| (a - x0).abs() <= 18.0) {
-                anchors.push(*x0);
-            }
-        }
-    }
-    anchors.sort_by(|a, b| a.total_cmp(b));
-    let num_cols = anchors.len().max(1);
+    let columns = column_intervals(rows_lines);
+    let num_cols = columns.len().max(1);
 
     let mut grid: Vec<Vec<String>> = Vec::with_capacity(rows_lines.len());
     for line in rows_lines {
         let mut row = vec![String::new(); num_cols];
-        for (x0, _, text) in &line.cells {
-            let col_idx = anchors
-                .iter()
-                .enumerate()
-                .min_by(|(_, a), (_, b)| (*a - x0).abs().total_cmp(&(*b - x0).abs()))
-                .map(|(idx, _)| idx)
-                .unwrap_or(0);
+        for &(x0, x1, ref text) in &line.cells {
+            let col_idx = best_column(&columns, x0, x1);
             if !row[col_idx].is_empty() {
                 row[col_idx].push(' ');
             }
@@ -54,4 +40,67 @@ pub(crate) fn build_table(rows_lines: &[VisualLine]) -> Block {
         headers,
         rows: grid,
     }
+}
+
+/// Derives column extents from the horizontal span of every cell. Columns are matched by
+/// overlap, not by left edge, because headers are usually centred while data is left- or
+/// right-aligned. The first row (typically the header) is placed last so the data rows
+/// define the columns. A cell that overlaps several columns (a spanning header) joins none
+/// of them, so it cannot merge neighbouring columns.
+fn column_intervals(rows_lines: &[VisualLine]) -> Vec<(f32, f32)> {
+    let mut columns: Vec<(f32, f32)> = Vec::new();
+    let order = (1..rows_lines.len()).chain(std::iter::once(0));
+    for (row, line) in order.map(|i| (i, &rows_lines[i])) {
+        for &(x0, x1, _) in &line.cells {
+            let hits: Vec<usize> = columns
+                .iter()
+                .enumerate()
+                .filter(|(_, &(c0, c1))| overlap(c0, c1, x0, x1) > 0.0)
+                .map(|(i, _)| i)
+                .collect();
+            match hits.as_slice() {
+                // A header that overlaps no data column (centred far from short,
+                // left-aligned values) joins the nearest column instead of adding one.
+                [] if row == 0 && !columns.is_empty() => {}
+                [] => columns.push((x0, x1)),
+                [only] => {
+                    let c = &mut columns[*only];
+                    *c = (c.0.min(x0), c.1.max(x1));
+                }
+                _ => {}
+            }
+        }
+    }
+    columns.sort_by(|a, b| a.0.total_cmp(&b.0));
+    // Widening can make two columns touch; fold those together.
+    let mut merged: Vec<(f32, f32)> = Vec::with_capacity(columns.len());
+    for c in columns {
+        match merged.last_mut() {
+            Some(last) if overlap(last.0, last.1, c.0, c.1) > 0.0 => last.1 = last.1.max(c.1),
+            _ => merged.push(c),
+        }
+    }
+    merged
+}
+
+/// The column a cell overlaps most, or the nearest one by centre if it overlaps none.
+fn best_column(columns: &[(f32, f32)], x0: f32, x1: f32) -> usize {
+    let centre = (x0 + x1) / 2.0;
+    columns
+        .iter()
+        .enumerate()
+        .max_by(|(_, a), (_, b)| {
+            let (oa, ob) = (overlap(a.0, a.1, x0, x1), overlap(b.0, b.1, x0, x1));
+            oa.total_cmp(&ob).then_with(|| {
+                let da = ((a.0 + a.1) / 2.0 - centre).abs();
+                let db = ((b.0 + b.1) / 2.0 - centre).abs();
+                db.total_cmp(&da)
+            })
+        })
+        .map(|(i, _)| i)
+        .unwrap_or(0)
+}
+
+fn overlap(a0: f32, a1: f32, b0: f32, b1: f32) -> f32 {
+    a1.min(b1) - a0.max(b0)
 }

@@ -17,13 +17,17 @@ impl SpanCollector<'_> {
             return;
         }
 
+        let tm_start = ts.tm;
         let start_matrix = mul_matrix(mul_matrix([1.0, 0.0, 0.0, 1.0, 0.0, ts.rise], ts.tm), ctm);
-        let [x0, y0] = transform_point(start_matrix, 0.0, 0.0);
         let scale_h = ts.horiz_scale / 100.0;
 
-        let mut text = String::new();
         let mut methods: Vec<RecoveryMethod> = Vec::new();
         let mut total_advance = 0.0f32;
+        // `(text, start, end)` along the baseline in text space. Producers often draw a
+        // whole table row as one string, stretching spaces across the columns; a space
+        // wider than this starts a new segment so each cell stays its own span.
+        let column_gap = 1.2 * ts.font_size * scale_h;
+        let mut segments: Vec<(String, f32, f32)> = vec![(String::new(), 0.0, 0.0)];
 
         // Word occasionally switches footnotes and tables to a one-byte font (non-embedded
         // Arial, or a one-byte Khmer OS subset) while still writing two-byte Khmer glyph IDs (`01 cb 02 45 …`); every viewer
@@ -68,7 +72,6 @@ impl SpanCollector<'_> {
                 if redundant {
                     continue;
                 }
-                text.push_str(&chunk);
                 if !methods.contains(&method) {
                     methods.push(method);
                 }
@@ -76,20 +79,28 @@ impl SpanCollector<'_> {
                 let dx =
                     ((width_1000 / 1000.0) * ts.font_size + ts.char_space + word_extra) * scale_h;
                 total_advance += dx;
+                let current = segments.last_mut().expect("at least one segment");
+                if dx > column_gap
+                    && chunk.chars().all(char::is_whitespace)
+                    && !current.0.trim().is_empty()
+                {
+                    segments.push((String::new(), total_advance, total_advance));
+                } else {
+                    current.0.push_str(&chunk);
+                    current.2 = total_advance;
+                }
             }
         } else {
             let fallback = String::from_utf8_lossy(bytes).into_owned();
             total_advance = (fallback.chars().count() as f32) * ts.font_size * 0.5 * scale_h;
-            text.push_str(&fallback);
+            segments = vec![(fallback, 0.0, total_advance)];
             methods.push(RecoveryMethod::RawFallback);
         }
 
         ts.tm = mul_matrix([1.0, 0.0, 0.0, 1.0, total_advance, 0.0], ts.tm);
-        let end_matrix = mul_matrix(ts.tm, ctm);
-        let [x1, _] = transform_point(end_matrix, 0.0, 0.0);
         let effective_size = (ts.font_size * start_matrix[3].hypot(start_matrix[2])).max(1.0);
-
-        if text.is_empty() {
+        let text_chars: usize = segments.iter().map(|(t, _, _)| t.chars().count()).sum();
+        if text_chars == 0 {
             return;
         }
 
@@ -106,27 +117,39 @@ impl SpanCollector<'_> {
         } else {
             3
         };
-        self.direction_votes[direction] += text.chars().count();
+        self.direction_votes[direction] += text_chars;
 
         let legacy = font.and_then(|f| f.legacy_family);
-        let (lo, hi) = (x0.min(x1), x0.max(x1));
-
-        if self.try_extend_span(&text, legacy, lo, hi, y0, effective_size, &methods) {
-            return;
+        let at = |offset: f32| {
+            let m = mul_matrix(
+                mul_matrix([1.0, 0.0, 0.0, 1.0, offset, ts.rise], tm_start),
+                ctm,
+            );
+            transform_point(m, 0.0, 0.0)
+        };
+        for (text, start, end) in segments {
+            if text.is_empty() {
+                continue;
+            }
+            let [x0, y0] = at(start);
+            let [x1, _] = at(end);
+            let (lo, hi) = (x0.min(x1), x0.max(x1));
+            if self.try_extend_span(&text, legacy, lo, hi, y0, effective_size, &methods) {
+                continue;
+            }
+            self.spans.push(TextSpan {
+                text,
+                x0: lo,
+                y0,
+                x1: hi,
+                y1: y0 + effective_size,
+                font_name: font.map(|f| f.base_font.clone()).unwrap_or_default(),
+                font_size: effective_size,
+                bold: font.is_some_and(|f| f.bold),
+                recovery_methods: methods.clone(),
+                legacy,
+            });
         }
-
-        self.spans.push(TextSpan {
-            text,
-            x0: x0.min(x1),
-            y0,
-            x1: x0.max(x1),
-            y1: y0 + effective_size,
-            font_name: font.map(|f| f.base_font.clone()).unwrap_or_default(),
-            font_size: effective_size,
-            bold: font.is_some_and(|f| f.bold),
-            recovery_methods: methods,
-            legacy,
-        });
     }
 
     /// Appends a fragment to the previous span when it continues the same run of text on the
