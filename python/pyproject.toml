@@ -13,7 +13,6 @@ classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
     "Intended Audience :: Science/Research",
-    "Natural Language :: Khmer",
     "Programming Language :: Python :: 3",
     "Programming Language :: Rust",
     "Topic :: Text Processing :: Linguistic",
