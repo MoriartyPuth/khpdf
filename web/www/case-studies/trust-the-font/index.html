@@ -70,13 +70,52 @@
 .meter .bar::after{content:"";position:absolute;left:80%;top:-5px;bottom:-5px;border-left:2px dashed var(--ink)}
 .meter b{font:500 13px var(--mono);text-align:right}
 .meter small{display:block;color:var(--muted);font-size:12.5px}
-/* ladder */
-.ladder{list-style:none;padding:0!important;margin:0 0 14px;counter-reset:l}
-.ladder li{counter-increment:l;position:relative;padding:10px 12px 10px 48px;border:1px solid var(--line);border-radius:8px;background:var(--surface);margin:0 0 8px}
-.ladder li::before{content:counter(l);position:absolute;left:12px;top:11px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font:600 12px var(--mono);color:#fff;background:var(--c)}
-.ladder li b{display:block}
-.ladder li span{font-size:14.5px;color:var(--muted)}
-.ladder li.last{--c:var(--src-label)}
+/* pipeline */
+.pipe{--src-name:#c0582b;--src-sib:#5f6b7a}
+:root[data-theme="dark"] .pipe{--src-name:#f09a6c;--src-sib:#a3adbb}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .pipe{--src-name:#f09a6c;--src-sib:#a3adbb}}
+.pex{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 16px}
+.pex button{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);padding:4px 10px 4px 6px;cursor:pointer;font:13px var(--sans);text-align:left}
+.pex button svg{width:28px;height:28px;flex:none}
+.pex button svg path{fill:var(--ink)}
+.pex button small{display:block;color:var(--muted);font-size:11.5px}
+.pex button[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.pbody{display:grid;grid-template-columns:220px minmax(0,1fr);gap:18px;align-items:start}
+.pcard{border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:12px;position:sticky;top:calc(var(--header) + 12px)}
+.pcard svg{display:block;width:100%;height:120px}
+.pcard svg path{fill:var(--ink)}
+.pcard .noshape{height:120px;display:grid;place-items:center;color:var(--faint);font-size:13px;text-align:center}
+.pcard dl{margin:10px 0 0;display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:13px}
+.pcard dt{color:var(--muted)}
+.pcard dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.pcard .kh{font-size:17px;line-height:1.5}
+.pcard .lbl{color:var(--src-label)}
+.stages{list-style:none;padding:0!important;margin:0;position:relative}
+.stages::before{content:"";position:absolute;left:15px;top:16px;bottom:16px;border-left:2px solid var(--line)}
+.stages .flow{position:absolute;left:15px;top:16px;width:2px;background:var(--accent);height:0;transition:height .45s ease}
+.st{position:relative;padding:6px 0 6px 44px;margin:0;min-height:40px;transition:opacity .3s}
+.st .dot{position:absolute;left:4px;top:7px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font:600 11.5px var(--mono);background:var(--surface);border:2px solid var(--line);color:var(--muted);transition:background .3s,border-color .3s,color .3s}
+.st b{display:block;font-size:14.5px}
+.st b em{font:500 11px var(--mono);font-style:normal;color:var(--faint);margin-left:6px}
+.st>span{display:block;font-size:13.5px;color:var(--muted)}
+.st .kh{font-size:16px}
+.st.no .dot{border-color:var(--faint)}
+.st.help .dot{border-color:var(--warn);color:var(--warn);background:color-mix(in srgb,var(--warn) 14%,var(--surface))}
+.st.help>span{color:var(--ink)}
+.st.yes .dot{border-color:var(--good);background:var(--good);color:var(--surface)}
+.st.yes{background:color-mix(in srgb,var(--good) 8%,transparent);border-radius:8px}
+.st.yes>span{color:var(--ink)}
+.st.skip{opacity:.38}
+.st.pending{opacity:.15}
+.st.final{margin-top:6px}
+.st.final .dot{border-radius:6px;border-color:var(--accent);color:var(--accent)}
+.st.final .res{font:22px/1.5 var(--khmer);color:var(--ink)}
+@media (max-width:640px){
+  .pbody{grid-template-columns:1fr}
+  .pcard{position:static;display:grid;grid-template-columns:96px 1fr;gap:10px;align-items:center}
+  .pcard svg,.pcard .noshape{height:90px}
+  .pcard dl{margin:0}
+}
 /* inference */
 .ligs{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .lig{border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:8px;text-align:center;min-width:0}
@@ -165,23 +204,28 @@
   <p>Four fonts, four different labels, none of them <span class="kh">្រ</span>. Over the whole 54-page World Bank report, <b>34,277 of the 83,821 Khmer glyphs drawn</b> have a label that differs from what the font says. Some differences cancel out across a word (a vowel credited to the neighbouring glyph), but many change the text, as the heading shows. The font, on the other hand, can't be wrong about its own glyphs: it is what draws them.</p>
 </section>
 
-<section id="ladder">
+<section id="pipeline">
   <div class="eyebrow">How khpdf asks the font</div>
-  <h2>Six ways to get a glyph's letter from the font</h2>
-  <div class="plain"><b>In plain words:</b> khpdf collects everything the embedded font itself can say about each glyph. Only when the font has nothing to say does it fall back to the PDF's label. The steps go from direct evidence to careful inference.</div>
-  <ol class="ladder">
-    <li style="--c:var(--src-cmap)"><b>The font's character map</b><span>A font's <code>cmap</code> table maps letters to glyphs: U+1780 <span class="kh">ក</span> is drawn with glyph 562. Read backwards, it names glyph 562. Embedded copies keep only the letters a document uses; this heading's font kept 45 Khmer entries.</span></li>
-    <li style="--c:var(--src-block)"><b>The Khmer OS block order</b><span>Khmer OS fonts store the Khmer alphabet in Unicode order. In this font all 45 kept entries sit at 562 + (letter − U+1780), so the dropped ones can be placed too: the coeng sign <span class="kh">្</span> (U+17D2) must be glyph 562 + 82 = 644, and <span class="kh">ា</span> glyph 616. khpdf uses the block only when at least eight entries agree and none contradict it.</span></li>
-    <li style="--c:var(--src-gsub)"><b>The shaping rules, run backwards</b><span>A font's <code>GSUB</code> table says how to build complex shapes: "<span class="kh">្</span> (644) followed by <span class="kh">រ</span> (588) becomes glyph 409". Run in reverse, once 644 and 588 are known, glyph 409 must be <span class="kh">្រ</span>. This resolves subscripts, the pre-base <span class="kh">្រ</span> and pairs like <span class="kh">កា</span>.</span></li>
-    <li style="--c:var(--src-tpl)"><b>The shared Khmer OS layout</b><span>Some subsets keep no map and no rules at all. Because every Khmer OS font numbers its glyphs the same way, khpdf carries that numbering with it and applies it to Khmer OS fonts, after checking it against the PDF (<a href="#template">below</a>).</span></li>
-    <li style="--c:var(--src-infer)"><b>The role a glyph plays</b><span>Glyphs for <span class="kh">្</span> and <span class="kh">ា</span> are often dropped because they are never drawn alone. Their role in the rules gives them away (<a href="#inference">below</a>).</span></li>
-    <li style="--c:var(--muted)"><b>A sibling copy of the same font</b><span>A PDF may embed one font several times. A copy with no names borrows them from a sibling with the same name and glyph count, after checking that their glyph widths match.</span></li>
-    <li class="last"><b>Only then: the PDF's label</b><span>If the font can't name a glyph as Khmer, khpdf uses <code>/ToUnicode</code> after all.</span></li>
-  </ol>
+  <h2>The pipeline: seven questions for the font</h2>
+  <div class="plain"><b>In plain words:</b> for every glyph, khpdf asks the embedded font seven questions, from direct evidence to careful inference. The first answer that names a Khmer letter is used. Only if the font has no Khmer answer does khpdf fall back to the PDF's label.</div>
+  <p class="sub">Pick a real glyph from the sample PDFs and watch where it gets its answer.</p>
+  <div class="viz pipe">
+    <div class="pex" id="pex" role="group" aria-label="Example glyphs"></div>
+    <div class="pbody">
+      <div class="pcard" id="pcard"></div>
+      <ol class="stages" id="stages"></ol>
+    </div>
+    <div class="legend">
+      <span style="--c:var(--good)"><i></i>answers</span>
+      <span style="--c:var(--warn)"><i></i>supplies a missing piece</span>
+      <span style="--c:var(--faint)"><i></i>no answer</span>
+    </div>
+    <p class="cap">Every example is a real glyph drawn in <code>samples/</code>, with khpdf's actual decision. The order is the order in the code.</p>
+  </div>
   <details class="tech">
     <summary>Technical detail: the decision in code</summary>
     <div class="in">
-      <p>From <code>src/pdf/font.rs</code>. <code>font_derived</code> is what steps 1 to 6 found for the glyph. A font answer that contains Khmer wins over the PDF's label; a label that looks broken never wins.</p>
+      <p>From <code>src/pdf/font.rs</code>. <code>font_derived</code> is what steps 1 to 7 found for the glyph. A font answer that contains Khmer wins over the PDF's label; a label that looks broken never wins.</p>
       <div class="code"><div class="bar"><span>src/pdf/font.rs</span><button class="copy" type="button">Copy</button></div><pre data-lang="rust">// When the embedded font itself identifies a Khmer glyph, trust the font.
 if let Some((recovered, method)) = font_derived {
     if recovered.chars().any(is_khmer_char) {
@@ -194,7 +238,7 @@ if let Some(mapped) = self.to_unicode.get(&code) {
         return (mapped.clone(), RecoveryMethod::ToUnicode);
     }
 }</pre></div>
-      <p>The steps live in <code>src/pdf/embedded.rs</code> (cmap, block order, glyph names), <code>src/pdf/gsub.rs</code> (reverse GSUB and role inference), <code>src/pdf/khmer_os_glyphs.rs</code> with <code>khmer_os_template_applies</code> in <code>src/pdf/font_dict.rs</code> (shared layout) and <code>src/pdf/resources.rs</code> (siblings). JSON output lists which ones each text span used, in <code>recovery_methods</code>.</p>
+      <p>The steps live in <code>src/pdf/embedded.rs</code> (cmap, block order, glyph names), <code>src/pdf/gsub.rs</code> (role inference, then reverse GSUB), <code>src/pdf/khmer_os_glyphs.rs</code> with <code>khmer_os_template_applies</code> in <code>src/pdf/font_dict.rs</code> (shared layout) and <code>src/pdf/resources.rs</code> (siblings). JSON output lists which ones each text span used, in <code>recovery_methods</code>.</p>
     </div>
   </details>
 </section>
@@ -391,6 +435,88 @@ const DATA = {"line":{"upem":2048,"ascent":2500,"descent":-1200,"glyphs":[{"code
     const cx = (g.b[0] + g.b[2]) / 2;
     return `<div class="lig">${glyphSvg(g, [cx - 1500, -900, cx + 1500, 1600])}<div class="f">${fmt(a)} + ${fmt(b)} → <span class="kh">${esc(show(g.text))}</span></div></div>`;
   }).join('');
+})();
+
+// ---- pipeline: real glyphs from samples/, khpdf's real decision at each stage
+const PIPE_SHAPES = {"wb588":{"d":"M650 450V567Q591 512 568.5 493.0Q546 474 566.5 440.0Q587 406 618.5 406.0Q650 406 650 450ZM750 140Q630 0 550 0Q389 0 270 154Q150 307 150 450Q358 470 617 633H622Q594 659 538 683Q425 730 150 650V1224Q150 1300 279.0 1400.0Q408 1500 444 1500Q480 1500 593.5 1432.0Q707 1364 800 1364Q719 1091 634.5 1090.5Q550 1090 479.0 1125.0Q408 1160 344.5 1140.0Q281 1120 251 1000Q425 1055 563.0 1003.0Q701 951 750 850Z","b":[150,0,800,1500]},"wb409":{"d":"M700 0Q700 -130 580 -187Q580 -293 721 -346Q862 -399 1045 -400Q1362 -399 1471 -307Q1580 -214 1600 -50Q1650 -50 1650 -150Q1650 -350 1450 -500Q1250 -650 945 -650Q560 -650 376 -527Q191 -404 150 -100Q550 -100 550 140V633Q544 659 488 683Q375 730 150 650V1224Q150 1300 254.0 1400.0Q358 1500 394 1500Q430 1500 543.5 1432.0Q657 1364 750 1364Q669 1091 584.5 1090.5Q500 1090 439.0 1125.0Q378 1160 329.5 1140.0Q281 1120 251 1000Q375 1055 513.0 1003.0Q651 951 700 850Z","b":[150,-650,1650,1500]},"undp177":{"d":"M322 -268Q206 -268 141.0 -218.5Q76 -169 76 -78V368Q76 394 67.5 406.5Q59 419 44 425V498Q44 551 70.0 578.5Q96 606 147 606H252V478H204Q186 478 186 458V448Q218 436 232.0 417.5Q246 399 246 364V-78Q246 -111 266.0 -129.5Q286 -148 322 -148Q358 -148 378.0 -129.5Q398 -111 398 -78V-50H568V-78Q568 -169 503.0 -218.5Q438 -268 322 -268Z","b":[44,-268,568,606]},"mef377":{"d":"M378 1086 601 1426 834 1270 722 1100 519 1230 470 1167 675 1008V-568Q675 -601 700 -626Q718 -653 749 -671Q816 -707 885 -707Q958 -707 1044 -689Q1126 -667 1131 -572V-317Q1131 -302 1212 -284Q1241 -281 1266 -291Q1297 -301 1297 -328V-534Q1294 -723 1160 -752Q1108 -771 1026 -774Q987 -776 948.0 -777.5Q909 -779 870 -781Q676 -778 593 -700Q507 -622 512 -505V982Z","b":[378,-781,1297,1426]},"adb627":{"d":"M750 488Q750 0 481 0Q201 0 150 500V1170Q150 1270 244.5 1385.0Q339 1500 458 1500Q517 1500 613.5 1425.0Q710 1350 800 1350Q780 1248 725.0 1179.0Q670 1110 595 1105Q520 1100 469.0 1140.0Q418 1180 369 1180Q320 1179 285.0 1119.5Q250 1060 250 980V688Q250 576 300 469Q350 362 500 377Q650 392 650 511Q650 551 623.0 574.5Q596 598 569.5 567.5Q543 537 467 537Q325 537 325 715Q325 953 527 953Q578 953 636.0 916.0Q694 879 722.0 799.0Q750 719 750 488Z","b":[150,0,800,1500]},"f8_333":{"d":"","b":null}};
+const STAGES = [
+  ['cmap', 'Character map', 'cmap'], ['block', 'Khmer OS block order', 'cmap + offset'], ['names', 'Glyph names', 'post'],
+  ['roles', 'Role in the rules', 'GSUB roles'], ['gsub', 'Shaping rules, backwards', 'GSUB'], ['tpl', 'Shared Khmer OS layout', 'built in'], ['sib', 'Sibling copy', 'same font'],
+];
+const PIPE = [
+  { id: 'wb588', title: 'រ', sub: 'World Bank 2016', font: 'Khmer OS Muol Light', gid: 588, label: 'រ', upem: 2048, result: 'រ',
+    s: { cmap: ['yes', 'U+179A <span class="kh">រ</span> → glyph 588.'] },
+    end: 'The font names a Khmer letter, so khpdf uses it. Here the label happens to agree.' },
+  { id: 'wb409', title: '្រ', sub: 'World Bank 2016', font: 'Khmer OS Muol Light', gid: 409, label: 'ត្រ', upem: 2048, result: '្រ',
+    s: { cmap: ['no', 'No letter maps to it: it is a built shape.'], block: ['help', 'The 45 kept letters all sit at 562 + offset, so <span class="kh">្</span> (U+17D2) is glyph 644.'],
+      names: ['no', 'This copy has no glyph names.'], roles: ['no', 'Not needed: <span class="kh">្</span> is already known.'],
+      gsub: ['yes', 'Rule <code>pref</code>: <span class="kh">្</span> (644) + <span class="kh">រ</span> (588) → glyph 409.'] },
+    end: 'The font says <span class="kh">្រ</span>, so the label <span class="kh">ត្រ</span> is ignored.' },
+  { id: 'undp177', title: '្រ', sub: 'UNDP 2024', font: 'Kantumruy Pro', gid: 177, label: '\uFFFD', upem: 1000, result: '្រ',
+    s: { cmap: ['no', 'No letter maps to it.'], block: ['no', 'This font does not store Khmer in block order.'],
+      names: ['yes', 'Named <code>uni17D2179A</code>: U+17D2 U+179A, <span class="kh">្រ</span>.'] },
+    end: 'The label is a broken character (U+FFFD); the glyph name gives <span class="kh">្រ</span>.' },
+  { id: 'mef377', title: '្រ', sub: 'ADB 2014', font: 'Khmer MEF1', gid: 377, label: 'ប្', upem: 2048, result: '្រ',
+    s: { cmap: ['no', 'No letter maps to it, and the map lost <span class="kh">្</span> and <span class="kh">ា</span>.'], block: ['no', 'Not a Khmer OS font: no block order.'],
+      names: ['no', 'This copy has no glyph names.'], roles: ['help', 'Glyph 569 starts 31 rules with a known consonant, so it is <span class="kh">្</span>.'],
+      gsub: ['yes', 'Rule <code>pref</code>: <span class="kh">្</span> (569) + <span class="kh">រ</span> (376) → glyph 377.'] },
+    end: 'The font says <span class="kh">្រ</span>, so the label <span class="kh">ប្</span> is ignored.' },
+  { id: 'adb627', title: 'េ', sub: 'ADB 2023', font: 'Khmer OS Muol Light', gid: 627, label: 'ង', upem: 2048, result: 'េ',
+    s: { cmap: ['no', 'This copy has no character map at all.'], block: ['no', 'No map, so nothing to line up.'], names: ['no', 'No glyph names.'],
+      roles: ['no', 'No shaping rules.'], gsub: ['no', 'No shaping rules.'],
+      tpl: ['yes', 'Khmer OS layout: glyph 627 is <span class="kh">េ</span>. 35 of the PDF\'s 38 single-letter labels agree with the layout, above the 80% bar.'] },
+    end: 'The layout says <span class="kh">េ</span>, so the label <span class="kh">ង</span> is ignored.' },
+  { id: 'f8_333', title: 'ន', sub: 'ADB 2014', font: 'Khmer MEF1, second copy', gid: 333, label: null, upem: 2048, result: 'ន', shapeNote: 'This copy\'s font file has no shape for glyph 333.',
+    s: { cmap: ['no', 'Its character map has no Khmer letters.'], block: ['no', 'Not a Khmer OS font.'], names: ['no', 'No glyph names.'],
+      roles: ['no', 'No known letters to reason from.'], gsub: ['no', 'No known letters to build from.'], tpl: ['no', 'Not a Khmer OS font.'],
+      sib: ['yes', 'The other Khmer MEF1 copy in the file has the same 634 glyphs and matching widths; there U+1793 <span class="kh">ន</span> → glyph 333.'] },
+    end: 'The PDF has no label for this copy at all; the sibling gives <span class="kh">ន</span>.' },
+  { id: 'wb1', title: '␣', sub: 'World Bank 2016', font: 'Khmer OS Muol Light', gid: 1, label: ' ', upem: 2048, result: ' ', fallback: true, shapeNote: 'A space has no shape.',
+    s: { cmap: ['yes', 'U+0020, a space: an answer, but not a Khmer one.'] },
+    end: 'The font\'s answer isn\'t Khmer, so khpdf uses the PDF\'s label, a space, which looks sound.' },
+];
+(function () {
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const show = t => t == null ? '' : /^[\u17B4-\u17D3\u17DD]/.test(t) ? '\u25CC' + t : (t === ' ' ? '␣' : t);
+  const shape = (id, h) => {
+    const g = PIPE_SHAPES[id];
+    if (!g || !g.b) return null;
+    const [x0, y0, x1, y1] = g.b, pad = (y1 - y0) * 0.15, w = x1 - x0, hh = y1 - y0;
+    return `<svg viewBox="${x0 - pad} ${-y1 - pad} ${w + 2 * pad} ${hh + 2 * pad}" aria-hidden="true"><path transform="scale(1 -1)" d="${g.d}"/></svg>`;
+  };
+  const pex = document.getElementById('pex'), card = document.getElementById('pcard'), list = document.getElementById('stages');
+  pex.innerHTML = PIPE.map((e, i) => `<button type="button" data-i="${i}" aria-pressed="false">${shape(e.id) || '<svg viewBox="0 0 10 10"></svg>'}<span><span class="kh">${esc(show(e.title))}</span> glyph ${e.gid}<small>${esc(e.sub)}</small></span></button>`).join('');
+  let timers = [];
+  function render(i) {
+    timers.forEach(clearTimeout); timers = [];
+    const e = PIPE[i];
+    pex.querySelectorAll('button').forEach((b, k) => b.setAttribute('aria-pressed', k === i));
+    card.innerHTML = `${shape(e.id) || `<div class="noshape">${esc(e.shapeNote || '')}</div>`}<dl>
+      <dt>File</dt><dd>${esc(e.sub)}</dd><dt>Font</dt><dd>${esc(e.font)}</dd><dt>Glyph</dt><dd>${e.gid}</dd>
+      <dt>PDF label</dt><dd>${e.label == null ? '<span class="muted">none</span>' : e.label === '\uFFFD' ? '<span class="lbl">U+FFFD �</span>' : `<span class="kh ${e.label === e.result ? '' : 'lbl'}">${esc(show(e.label))}</span>`}</dd>
+</dl>`;
+    const answered = STAGES.findIndex(([k]) => e.s[k] && e.s[k][0] === 'yes');
+    list.innerHTML = '<div class="flow"></div>' + STAGES.map(([k, name, tech], n) => {
+      const st = e.s[k];
+      const cls = st ? st[0] : 'skip';
+      const note = st ? st[1] : (n > answered ? 'Not needed.' : '');
+      return `<li class="st ${cls} pending"><span class="dot">${n + 1}</span><b>${name}<em>${tech}</em></b><span>${note}</span></li>`;
+    }).join('') + `<li class="st final pending"><span class="dot">→</span><b>${e.fallback ? 'Result: the PDF\'s label' : 'Result: from the font'}</b><span class="res kh">${esc(show(e.result))}</span><span>${e.end}</span></li>`;
+    const items = [...list.querySelectorAll('.st')], flow = list.querySelector('.flow');
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reveal = (k) => {
+      items[k].classList.remove('pending');
+      const li = k === items.length - 1 ? items[k] : items[Math.min(k, answered)];
+      flow.style.height = (li.offsetTop + 3) + 'px';
+    };
+    if (reduce) { items.forEach((_, k) => reveal(k)); return; }
+    items.forEach((_, k) => {
+      const delay = k <= answered ? k * 260 : answered * 260 + 300 + (k - answered) * 60;
+      timers.push(setTimeout(() => reveal(k), delay));
+    });
+  }
+  pex.querySelectorAll('button').forEach(b => b.addEventListener('click', () => render(+b.dataset.i)));
+  render(1);
 })();
 </script>
 </body>

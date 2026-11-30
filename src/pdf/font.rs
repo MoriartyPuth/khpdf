@@ -184,8 +184,8 @@ impl ResolvedFont {
                 .and_then(|gid| self.gid_to_unicode.get(gid))
         };
 
-        // Word and other producers write `/ToUnicode` maps for Khmer fonts that label each
-        // shared glyph with the first cluster it appeared in (e.g. the pre-base `្រ` glyph as
+        // Word and other producers write `/ToUnicode` maps for Khmer fonts that often label
+        // shared glyphs wrongly, differently in each file (e.g. the pre-base `្រ` glyph as
         // `ត្រ`). When the embedded font itself identifies a Khmer glyph, trust the font.
         if let Some((recovered, method)) = font_derived {
             if recovered.chars().any(is_khmer_char) {

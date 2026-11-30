@@ -116,8 +116,8 @@ select the text in a PDF viewer (even if it pastes as garbage), khpdf can read i
 
 ## How it works
 
-1. **Trust the font, not the label.** Word writes a `/ToUnicode` map that labels shared
-   glyphs with the first word it met them in (the `្រ` glyph becomes `ត្រ`). khpdf reads the
+1. **Trust the font, not the label.** Word writes a `/ToUnicode` map that often labels shared
+   Khmer glyphs wrongly (the `្រ` glyph can become `ត្រ`). khpdf reads the
    embedded font's own tables instead: `cmap`, glyph names, and `GSUB` substitutions run
    backwards.
 2. **Rebuild stripped fonts.** Subsets often lose those tables. khpdf restores Khmer OS fonts

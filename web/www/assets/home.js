@@ -6,7 +6,7 @@ const EXAMPLES = [
     tab: "World Bank",
     before: "ការររៀបចំត្រកបខ័ណឌត្ររប់ត្ររងបរ ិសាាន និងសងគរ\nសត្រាប់ររត្រាងត្ររប់ត្ររងាននិ័័គរត្រះមរននតរាគ",
     after: "ការរៀបចំក្របខ័ណ្ឌគ្រប់គ្រងបរិស្ថាន និងសង្គម\nសម្រាប់គម្រោងគ្រប់គ្រងហានិភ័យគ្រោះមហន្តរាយ",
-    why: "<b>Made in Word with Khmer OS fonts.</b> Word labels each shared glyph with the first word it appeared in, so the pre-base <span class='kh'>្រ</span> reads as <span class='kh'>ត្រ</span> on every page. khpdf reads the embedded font instead.",
+    why: "<b>Made in Word with Khmer OS fonts.</b> Word gives each glyph one label, and here the pre-base <span class='kh'>្រ</span> glyph is labelled <span class='kh'>ត្រ</span>, so it reads that way on every page. khpdf reads the embedded font instead.",
   },
   {
     tab: "UNDP 2024",

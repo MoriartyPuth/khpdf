@@ -65,7 +65,7 @@
     <h2>What it fixes</h2>
     <p class="sub">Each problem below was found in a real Cambodian PDF and has a regression test. <a href="docs/problems/">See them all with examples</a>.</p>
     <div class="grid">
-      <a class="feat" href="docs/problems/#word"><h3>Wrong labels from Word</h3><code>/ToUnicode</code><p>Word labels shared Khmer glyphs with the first word it saw them in, so <span class="kh">្រ</span> becomes <span class="kh">ត្រ</span> everywhere. khpdf trusts the embedded font instead.</p></a>
+      <a class="feat" href="docs/problems/#word"><h3>Wrong labels from Word</h3><code>/ToUnicode</code><p>Word gives each glyph one label, and for glyphs shared by many Khmer words that label is often wrong: the <span class="kh">្រ</span> glyph can read as <span class="kh">ត្រ</span> everywhere. khpdf trusts the embedded font instead.</p></a>
       <a class="feat" href="docs/problems/#stripped"><h3>Stripped fonts</h3><code>Khmer OS · cmap · GSUB</code><p>Font subsets often lose their tables. khpdf restores them from the Khmer OS glyph layout or from the font's own substitution rules.</p></a>
       <a class="feat" href="docs/problems/#order"><h3>Visual glyph order</h3><code>េ ែ ៃ ្រ</code><p>PDFs store vowels and <span class="kh">្រ</span> in the order they are drawn, before the consonant. khpdf puts them back in Unicode order.</p></a>
       <a class="feat" href="docs/problems/#limon"><h3>Limon legacy fonts</h3><code>LimonS1 · LmnTT</code><p>Older documents type Khmer with Latin letters in Limon fonts. khpdf decodes them, even when one word is split across font copies.</p></a>

@@ -17,6 +17,7 @@
 .cs .kh{font-size:1.05em}
 .cs .small{font-size:14px} .cs .muted{color:var(--muted)}
 .cs .tbl.sum td,.cs .tbl.sum th{white-space:normal}
+.cs section>h2:first-child{margin-top:0}
 .plain{border-left:3px solid var(--accent);background:var(--surface);border-radius:0 var(--r) var(--r) 0;padding:11px 15px;margin:0 0 18px;font-size:15.5px}
 .plain b:first-child{color:var(--accent)}
 
@@ -52,13 +53,6 @@ details.tech .code{margin:10px 0 12px}
 .fact b{display:block;font:500 26px/1.15 var(--serif);color:var(--ink)}
 .fact span{font-size:13.5px;color:var(--muted)}
 
-/* overview list */
-.study{display:block;border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:18px 20px;margin:0 0 14px;color:var(--ink);text-decoration:none}
-.study:hover{border-color:var(--muted)}
-.study .eyebrow{margin-bottom:6px}
-.study h2{margin:0 0 8px}
-.study p{margin:0 0 8px;color:var(--muted)}
-.study .ba{margin:12px 0 0}
 
 @media (max-width:520px){
   .viz{padding:14px}
