@@ -87,6 +87,13 @@ web/www/                 demo page: index.html, app.js (UI), worker.js (runs the
 cargo test
 ```
 
+Before pushing, run the full check (formatting, lints, WebAssembly build, tests):
+
+```bash
+cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings \
+  && cargo build -p khpdf-web --target wasm32-unknown-unknown && cargo test --workspace
+```
+
 Regression tests against real documents read `wb-khmer.pdf` and `ilo-khmer.pdf` from the git-ignored `samples/` folder (or from `KHPDF_SAMPLE_DIR` when set) and are skipped when the files are missing.
 
 Set `KHPDF_DEBUG_SPANS=1` to print every extracted text span (position, size, recovery methods, font) to stderr.
