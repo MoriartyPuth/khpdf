@@ -206,8 +206,8 @@
 
 <section id="pipeline">
   <div class="eyebrow">How khpdf asks the font</div>
-  <h2>The pipeline: seven questions for the font</h2>
-  <div class="plain"><b>In plain words:</b> for every glyph, khpdf asks the embedded font seven questions, from direct evidence to careful inference. The first answer that names a Khmer letter is used. Only if the font has no Khmer answer does khpdf fall back to the PDF's label.</div>
+  <h2>The pipeline: eight questions, font first</h2>
+  <div class="plain"><b>In plain words:</b> for every glyph, khpdf asks eight questions, from direct evidence to careful inference. Six ask the embedded font alone. One combines the font's rules with the PDF's labels, but only where several labels agree. The first answer that names a Khmer letter is used. Only if none does khpdf fall back to the glyph's own label.</div>
   <p class="sub">Pick a real glyph from the sample PDFs and watch where it gets its answer.</p>
   <div class="viz pipe">
     <div class="pex" id="pex" role="group" aria-label="Example glyphs"></div>
@@ -220,12 +220,12 @@
       <span style="--c:var(--warn)"><i></i>supplies a missing piece</span>
       <span style="--c:var(--faint)"><i></i>no answer</span>
     </div>
-    <p class="cap">Every example is a real glyph drawn in <code>samples/</code>, with khpdf's actual decision. The order is the order in the code. Step 7 is for a font embedded more than once, where one copy lost its tables. It was added for a copy in the ADB 2014 brief that turned out to be a khpdf bug: after a fake-bold letter drawn inside <code>q … Q</code>, khpdf kept using that letter's font instead of switching back. With that fixed, none of the sample PDFs needs step 7.</p>
+    <p class="cap">Every example is a real glyph drawn in <code>samples/</code>, with khpdf's actual decision. The order is the order in the code. Step 7 names a glyph the font lost by checking that the labels of several shapes built from it agree; a single label is never trusted. Step 8 is for a font embedded more than once, where one copy lost its tables. It was added for a copy in the ADB 2014 brief that turned out to be a khpdf bug: after a fake-bold letter drawn inside <code>q … Q</code>, khpdf kept using that letter's font instead of switching back. With that fixed, none of the sample PDFs needs step 8.</p>
   </div>
   <details class="tech">
     <summary>Technical detail: the decision in code</summary>
     <div class="in">
-      <p>From <code>src/pdf/font.rs</code>. <code>font_derived</code> is what steps 1 to 7 found for the glyph. A font answer that contains Khmer wins over the PDF's label; a label that looks broken never wins.</p>
+      <p>From <code>src/pdf/font.rs</code>. <code>font_derived</code> is what steps 1 to 8 found for the glyph. A font answer that contains Khmer wins over the PDF's label; a label that looks broken never wins.</p>
       <div class="code"><div class="bar"><span>src/pdf/font.rs</span><button class="copy" type="button">Copy</button></div><pre data-lang="rust">// When the embedded font itself identifies a Khmer glyph, trust the font.
 if let Some((recovered, method)) = font_derived {
     if recovered.chars().any(is_khmer_char) {
@@ -238,7 +238,7 @@ if let Some(mapped) = self.to_unicode.get(&code) {
         return (mapped.clone(), RecoveryMethod::ToUnicode);
     }
 }</pre></div>
-      <p>The steps live in <code>src/pdf/embedded.rs</code> (cmap, block order, glyph names), <code>src/pdf/gsub.rs</code> (role inference, then reverse GSUB), <code>src/pdf/khmer_os_glyphs.rs</code> with <code>khmer_os_template_applies</code> in <code>src/pdf/font_dict.rs</code> (shared layout) and <code>src/pdf/resources.rs</code> (siblings). JSON output lists which ones each text span used, in <code>recovery_methods</code>.</p>
+      <p>The steps live in <code>src/pdf/embedded.rs</code> (cmap, block order, glyph names), <code>src/pdf/gsub.rs</code> (role inference, then reverse GSUB), <code>src/pdf/khmer_os_glyphs.rs</code> with <code>khmer_os_template_applies</code> in <code>src/pdf/font_dict.rs</code> (shared layout), <code>infer_from_ligature_labels</code> in <code>src/pdf/gsub.rs</code> (agreeing labels) and <code>src/pdf/resources.rs</code> (siblings). JSON output lists which ones each text span used, in <code>recovery_methods</code>.</p>
     </div>
   </details>
 </section>
@@ -438,10 +438,11 @@ const DATA = {"line":{"upem":2048,"ascent":2500,"descent":-1200,"glyphs":[{"code
 })();
 
 // ---- pipeline: real glyphs from samples/, khpdf's real decision at each stage
-const PIPE_SHAPES = {"wb588":{"d":"M650 450V567Q591 512 568.5 493.0Q546 474 566.5 440.0Q587 406 618.5 406.0Q650 406 650 450ZM750 140Q630 0 550 0Q389 0 270 154Q150 307 150 450Q358 470 617 633H622Q594 659 538 683Q425 730 150 650V1224Q150 1300 279.0 1400.0Q408 1500 444 1500Q480 1500 593.5 1432.0Q707 1364 800 1364Q719 1091 634.5 1090.5Q550 1090 479.0 1125.0Q408 1160 344.5 1140.0Q281 1120 251 1000Q425 1055 563.0 1003.0Q701 951 750 850Z","b":[150,0,800,1500]},"wb409":{"d":"M700 0Q700 -130 580 -187Q580 -293 721 -346Q862 -399 1045 -400Q1362 -399 1471 -307Q1580 -214 1600 -50Q1650 -50 1650 -150Q1650 -350 1450 -500Q1250 -650 945 -650Q560 -650 376 -527Q191 -404 150 -100Q550 -100 550 140V633Q544 659 488 683Q375 730 150 650V1224Q150 1300 254.0 1400.0Q358 1500 394 1500Q430 1500 543.5 1432.0Q657 1364 750 1364Q669 1091 584.5 1090.5Q500 1090 439.0 1125.0Q378 1160 329.5 1140.0Q281 1120 251 1000Q375 1055 513.0 1003.0Q651 951 700 850Z","b":[150,-650,1650,1500]},"undp177":{"d":"M322 -268Q206 -268 141.0 -218.5Q76 -169 76 -78V368Q76 394 67.5 406.5Q59 419 44 425V498Q44 551 70.0 578.5Q96 606 147 606H252V478H204Q186 478 186 458V448Q218 436 232.0 417.5Q246 399 246 364V-78Q246 -111 266.0 -129.5Q286 -148 322 -148Q358 -148 378.0 -129.5Q398 -111 398 -78V-50H568V-78Q568 -169 503.0 -218.5Q438 -268 322 -268Z","b":[44,-268,568,606]},"mef377":{"d":"M378 1086 601 1426 834 1270 722 1100 519 1230 470 1167 675 1008V-568Q675 -601 700 -626Q718 -653 749 -671Q816 -707 885 -707Q958 -707 1044 -689Q1126 -667 1131 -572V-317Q1131 -302 1212 -284Q1241 -281 1266 -291Q1297 -301 1297 -328V-534Q1294 -723 1160 -752Q1108 -771 1026 -774Q987 -776 948.0 -777.5Q909 -779 870 -781Q676 -778 593 -700Q507 -622 512 -505V982Z","b":[378,-781,1297,1426]},"adb627":{"d":"M750 488Q750 0 481 0Q201 0 150 500V1170Q150 1270 244.5 1385.0Q339 1500 458 1500Q517 1500 613.5 1425.0Q710 1350 800 1350Q780 1248 725.0 1179.0Q670 1110 595 1105Q520 1100 469.0 1140.0Q418 1180 369 1180Q320 1179 285.0 1119.5Q250 1060 250 980V688Q250 576 300 469Q350 362 500 377Q650 392 650 511Q650 551 623.0 574.5Q596 598 569.5 567.5Q543 537 467 537Q325 537 325 715Q325 953 527 953Q578 953 636.0 916.0Q694 879 722.0 799.0Q750 719 750 488Z","b":[150,0,800,1500]}};
+const PIPE_SHAPES = {"wb588":{"d":"M650 450V567Q591 512 568.5 493.0Q546 474 566.5 440.0Q587 406 618.5 406.0Q650 406 650 450ZM750 140Q630 0 550 0Q389 0 270 154Q150 307 150 450Q358 470 617 633H622Q594 659 538 683Q425 730 150 650V1224Q150 1300 279.0 1400.0Q408 1500 444 1500Q480 1500 593.5 1432.0Q707 1364 800 1364Q719 1091 634.5 1090.5Q550 1090 479.0 1125.0Q408 1160 344.5 1140.0Q281 1120 251 1000Q425 1055 563.0 1003.0Q701 951 750 850Z","b":[150,0,800,1500]},"wb409":{"d":"M700 0Q700 -130 580 -187Q580 -293 721 -346Q862 -399 1045 -400Q1362 -399 1471 -307Q1580 -214 1600 -50Q1650 -50 1650 -150Q1650 -350 1450 -500Q1250 -650 945 -650Q560 -650 376 -527Q191 -404 150 -100Q550 -100 550 140V633Q544 659 488 683Q375 730 150 650V1224Q150 1300 254.0 1400.0Q358 1500 394 1500Q430 1500 543.5 1432.0Q657 1364 750 1364Q669 1091 584.5 1090.5Q500 1090 439.0 1125.0Q378 1160 329.5 1140.0Q281 1120 251 1000Q375 1055 513.0 1003.0Q651 951 700 850Z","b":[150,-650,1650,1500]},"undp177":{"d":"M322 -268Q206 -268 141.0 -218.5Q76 -169 76 -78V368Q76 394 67.5 406.5Q59 419 44 425V498Q44 551 70.0 578.5Q96 606 147 606H252V478H204Q186 478 186 458V448Q218 436 232.0 417.5Q246 399 246 364V-78Q246 -111 266.0 -129.5Q286 -148 322 -148Q358 -148 378.0 -129.5Q398 -111 398 -78V-50H568V-78Q568 -169 503.0 -218.5Q438 -268 322 -268Z","b":[44,-268,568,606]},"mef377":{"d":"M378 1086 601 1426 834 1270 722 1100 519 1230 470 1167 675 1008V-568Q675 -601 700 -626Q718 -653 749 -671Q816 -707 885 -707Q958 -707 1044 -689Q1126 -667 1131 -572V-317Q1131 -302 1212 -284Q1241 -281 1266 -291Q1297 -301 1297 -328V-534Q1294 -723 1160 -752Q1108 -771 1026 -774Q987 -776 948.0 -777.5Q909 -779 870 -781Q676 -778 593 -700Q507 -622 512 -505V982Z","b":[378,-781,1297,1426]},"adb627":{"d":"M750 488Q750 0 481 0Q201 0 150 500V1170Q150 1270 244.5 1385.0Q339 1500 458 1500Q517 1500 613.5 1425.0Q710 1350 800 1350Q780 1248 725.0 1179.0Q670 1110 595 1105Q520 1100 469.0 1140.0Q418 1180 369 1180Q320 1179 285.0 1119.5Q250 1060 250 980V688Q250 576 300 469Q350 362 500 377Q650 392 650 511Q650 551 623.0 574.5Q596 598 569.5 567.5Q543 537 467 537Q325 537 325 715Q325 953 527 953Q578 953 636.0 916.0Q694 879 722.0 799.0Q750 719 750 488Z","b":[150,0,800,1500]},"mef337":{"d":"M1891 1287Q1924 1341 1924 1390Q1924 1440 1902 1483Q1888 1512 1877.0 1535.0Q1866 1558 1857 1575Q1835 1606 1828 1658Q1832 1668 1891 1712H1976Q2027 1664 2043 1609Q2052 1562 2052 1509Q2052 1452 2045.5 1405.5Q2039 1359 2023 1313Q1989 1226 1989 1217V-2H1815V1141L1504 1278L1349 1213Q1380 1150 1382 1075Q1379 948 1317 874Q1254 796 1149 796Q1064 800 1000 845Q935 881 935 972Q942 1075 1042 1078Q1055 1078 1072.5 1075.0Q1090 1072 1113 1067Q1147 1054 1165 1033Q1180 1008 1205 1008Q1250 1026 1254 1096Q1254 1148 1216 1201Q1178 1252 1078 1283Q1022 1297 982 1297Q827 1294 735 1174Q682 1095 686 1011Q686 935 709 877Q738 807 823 767Q865 745 910.5 727.5Q956 710 1010 697Q1122 674 1214.0 658.0Q1306 642 1379 633V219Q1379 128 1357 85Q1329 36 1286 18Q1210 -7 1134 -7H1120Q1092 -5 1062.0 3.0Q1032 11 1000 25Q972 39 941.0 58.0Q910 77 876 100Q810 146 761.0 184.0Q712 222 678 251V-7L501 -3V601Q472 633 472 668Q472 686 494 704Q514 718 543 718Q590 718 631 686Q672 651 682 577V367Q682 339 713 311Q727 296 744.0 283.0Q761 270 780 259Q822 233 853.5 216.5Q885 200 908 192Q924 188 944.0 182.0Q964 176 990 166Q1036 141 1082 141Q1122 141 1160 170Q1190 201 1190 270V548Q1187 548 1130.0 561.5Q1073 575 961 601Q913 615 864.5 632.0Q816 649 767 668Q668 699 593 749Q537 793 516 867Q487 946 487 1037Q490 1222 624 1326Q751 1426 932 1435Q1119 1429 1250 1333Q1260 1325 1269.5 1316.5Q1279 1308 1287 1300L1569 1426Z","b":[472,-7,2052,1712]}};
 const STAGES = [
   ['cmap', 'Character map', 'cmap'], ['block', 'Khmer OS block order', 'cmap + offset'], ['names', 'Glyph names', 'post'],
-  ['roles', 'Role in the rules', 'GSUB roles'], ['gsub', 'Shaping rules, backwards', 'GSUB'], ['tpl', 'Shared Khmer OS layout', 'built in'], ['sib', 'Sibling copy', 'same font'],
+  ['roles', 'Role in the rules', 'GSUB roles'], ['gsub', 'Shaping rules, backwards', 'GSUB'], ['tpl', 'Shared Khmer OS layout', 'built in'],
+  ['labels', 'Agreeing labels', 'GSUB + labels'], ['sib', 'Sibling copy', 'same font'],
 ];
 const PIPE = [
   { id: 'wb588', title: 'រ', sub: 'World Bank 2016', font: 'Khmer OS Muol Light', gid: 588, label: 'រ', upem: 2048, result: 'រ',
@@ -466,6 +467,12 @@ const PIPE = [
       roles: ['no', 'No shaping rules.'], gsub: ['no', 'No shaping rules.'],
       tpl: ['yes', 'Khmer OS layout: glyph 627 is <span class="kh">េ</span>. 35 of the PDF\'s 38 single-letter labels agree with the layout, above the 80% bar.'] },
     end: 'The layout says <span class="kh">េ</span>, so the label <span class="kh">ង</span> is ignored.' },
+  { id: 'mef337', title: 'នៅ', sub: 'ADB 2014', font: 'Khmer MEF1', gid: 337, label: 'ៅ', upem: 2048, result: 'នៅ', resultLabel: 'Result: font rules + agreeing labels',
+    s: { cmap: ['no', 'No letter maps to it.'], block: ['no', 'Not a Khmer OS font: no block order.'], names: ['no', 'This copy has no glyph names.'],
+      roles: ['no', 'Finds <span class="kh">្</span> and <span class="kh">ា</span>, but not glyph 524, which this shape is built from.'],
+      gsub: ['no', 'Rule: <span class="kh">ន</span> (333) + glyph 524 → 337, but 524 is unknown.'], tpl: ['no', 'Not a Khmer OS font.'],
+      labels: ['yes', 'Four shapes built from glyph 524 (with <span class="kh">ក</span>, <span class="kh">ទ</span>, <span class="kh">ន</span> and <span class="kh">ហ</span>) are all labelled <span class="kh">ៅ</span>, so 524 is the <span class="kh">ៅ</span> part, and the rule gives 337 = <span class="kh">នៅ</span>.'] },
+    end: 'One label could be wrong; four agreeing ones settle it. Read with the <span class="kh">េ</span> drawn before it, the word is <span class="kh">នៅ</span>.' },
   { id: 'wb1', title: '␣', sub: 'World Bank 2016', font: 'Khmer OS Muol Light', gid: 1, label: ' ', upem: 2048, result: ' ', fallback: true, shapeNote: 'A space has no shape.',
     s: { cmap: ['yes', 'U+0020, a space: an answer, but not a Khmer one.'] },
     end: 'The font\'s answer isn\'t Khmer, so khpdf uses the PDF\'s label, a space, which looks sound.' },
@@ -496,7 +503,7 @@ const PIPE = [
       const cls = st ? st[0] : 'skip';
       const note = st ? st[1] : (n > answered ? 'Not needed.' : '');
       return `<li class="st ${cls} pending"><span class="dot">${n + 1}</span><b>${name}<em>${tech}</em></b><span>${note}</span></li>`;
-    }).join('') + `<li class="st final pending"><span class="dot">→</span><b>${e.fallback ? 'Result: the PDF\'s label' : 'Result: from the font'}</b><span class="res kh">${esc(show(e.result))}</span><span>${e.end}</span></li>`;
+    }).join('') + `<li class="st final pending"><span class="dot">→</span><b>${e.resultLabel || (e.fallback ? 'Result: the PDF\'s label' : 'Result: from the font')}</b><span class="res kh">${esc(show(e.result))}</span><span>${e.end}</span></li>`;
     const items = [...list.querySelectorAll('.st')], flow = list.querySelector('.flow');
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const reveal = (k) => {
