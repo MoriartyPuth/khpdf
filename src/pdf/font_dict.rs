@@ -141,6 +141,20 @@ pub(crate) fn build_resolved_font(
         }
     }
 
+    // Glyphs still unnamed after all font-only steps may be named by the ligatures they build,
+    // when the PDF's labels for those ligatures agree (see `infer_from_ligature_labels`).
+    if is_cid && cid_to_gid.is_none() && !to_unicode.is_empty() {
+        if let Some(program) = font_program.as_deref() {
+            if let Ok(font) = read_fonts::FontRef::new(program) {
+                let labels: HashMap<u16, String> = to_unicode
+                    .iter()
+                    .filter_map(|(&code, text)| Some((u16::try_from(code).ok()?, text.clone())))
+                    .collect();
+                crate::pdf::gsub::infer_from_ligature_labels(&font, &labels, &mut gid_to_unicode);
+            }
+        }
+    }
+
     let legacy_family = if options.decode_legacy_fonts {
         detect_legacy_font(&base_font)
     } else {

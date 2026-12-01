@@ -191,3 +191,112 @@ pub(crate) fn infer_coeng_glyph(
         }
     }
 }
+
+/// Names glyphs that the font tables leave unknown but whose role in two-glyph ligatures is
+/// clear, using the PDF's `/ToUnicode` labels of the ligatures they build. A single label is
+/// unreliable (Word labels shared glyphs wrongly), so the labels must agree:
+/// - a glyph that follows known consonants (`ន` + ? → ligature) is the dependent vowel that
+///   at least three such ligatures are all labelled with (with or without the consonant);
+///   this recovers the right-hand part of `ៅ`, which subsetters drop with the codepoint;
+/// - a glyph that precedes `ា` (? + `ា` → ligature) is the consonant every such ligature's
+///   label starts with, provided the font maps that consonant nowhere else.
+///
+/// New names are tagged `ToUnicode` since the evidence is the labels; reverse GSUB is run
+/// again so the ligatures resolve from them.
+pub(crate) fn infer_from_ligature_labels(
+    font: &FontRef<'_>,
+    labels: &HashMap<u16, String>,
+    gid_map: &mut HashMap<u16, (String, RecoveryMethod)>,
+) {
+    let Ok(gsub) = font.gsub() else { return };
+    let Ok(lookup_list) = gsub.lookup_list() else {
+        return;
+    };
+    let single_char = |t: &str| {
+        let mut c = t.chars();
+        match (c.next(), c.next()) {
+            (Some(ch), None) => Some(ch),
+            _ => None,
+        }
+    };
+    let is_consonant = |c: char| matches!(c as u32, 0x1780..=0x17A2);
+    let is_dependent_vowel = |c: char| matches!(c as u32, 0x17B6..=0x17C5);
+    // unknown glyph -> (target ligature -> label) for each role
+    let mut vowel_votes: HashMap<u16, HashMap<u16, char>> = HashMap::new();
+    let mut vowel_spoiled: Vec<u16> = Vec::new();
+    let mut consonant_votes: HashMap<u16, HashMap<u16, char>> = HashMap::new();
+    let mut consonant_spoiled: Vec<u16> = Vec::new();
+    for lookup in lookup_list.lookups().iter().flatten() {
+        let Ok(SubstitutionSubtables::Ligature(ligs)) = lookup.subtables() else {
+            continue;
+        };
+        for sub in ligs.iter().flatten() {
+            let Ok(cov) = sub.coverage() else { continue };
+            for (first, set) in cov.iter().zip(sub.ligature_sets().iter()) {
+                let first = first.to_u16();
+                let Ok(set) = set else { continue };
+                for lig in set.ligatures().iter().flatten() {
+                    let comps = lig.component_glyph_ids();
+                    if comps.len() != 1 {
+                        continue;
+                    }
+                    let second = comps[0].get().to_u16();
+                    let target = lig.ligature_glyph().to_u16();
+                    let Some(label) = labels.get(&target) else {
+                        continue;
+                    };
+                    let first_known = gid_map.get(&first).and_then(|(t, _)| single_char(t));
+                    let second_known = gid_map.get(&second).and_then(|(t, _)| single_char(t));
+                    match (first_known, second_known) {
+                        (Some(c), None) if is_consonant(c) => {
+                            let rest = label.strip_prefix(c).unwrap_or(label);
+                            match single_char(rest).filter(|&v| is_dependent_vowel(v)) {
+                                Some(v) => {
+                                    vowel_votes.entry(second).or_default().insert(target, v);
+                                }
+                                None => vowel_spoiled.push(second),
+                            }
+                        }
+                        (None, Some('\u{17B6}')) => {
+                            match label.chars().next().filter(|&c| is_consonant(c)) {
+                                Some(c) => {
+                                    consonant_votes.entry(first).or_default().insert(target, c);
+                                }
+                                None => consonant_spoiled.push(first),
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+            }
+        }
+    }
+    let agreed = |votes: &HashMap<u16, char>| {
+        let mut it = votes.values();
+        let first = *it.next()?;
+        it.all(|&v| v == first).then_some(first)
+    };
+    let known: std::collections::HashSet<String> =
+        gid_map.values().map(|(t, _)| t.clone()).collect();
+    let mut changed = false;
+    for (gid, votes) in &vowel_votes {
+        if votes.len() >= 3 && !vowel_spoiled.contains(gid) && !gid_map.contains_key(gid) {
+            if let Some(v) = agreed(votes) {
+                gid_map.insert(*gid, (v.to_string(), RecoveryMethod::ToUnicode));
+                changed = true;
+            }
+        }
+    }
+    for (gid, votes) in &consonant_votes {
+        if consonant_spoiled.contains(gid) || gid_map.contains_key(gid) {
+            continue;
+        }
+        if let Some(c) = agreed(votes).filter(|c| !known.contains(&c.to_string())) {
+            gid_map.insert(*gid, (c.to_string(), RecoveryMethod::ToUnicode));
+            changed = true;
+        }
+    }
+    if changed {
+        apply_gsub_reverse(font, gid_map);
+    }
+}

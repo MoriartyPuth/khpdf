@@ -177,8 +177,9 @@ fn adb_ado_2017_symbolic_simple_fonts() {
     assert_eq!(md.matches('\u{FFFD}').count(), 0);
 }
 
-/// Khmer MEF1 subsets that dropped `្` and `ា` from the cmap (inferred from GSUB roles),
-/// plus a sibling subset with no Khmer cmap at all.
+/// Khmer MEF1 subsets that dropped `្`, `ា`, `ឆ` and the `ៅ` tail from the cmap (inferred from GSUB
+/// roles and agreeing ligature labels). A fake-bold letter set in another copy of the font inside
+/// `q ... Q` must not change the font of the text after it.
 #[test]
 fn adb_cds_2014_inferred_coeng_and_aa() {
     let Some(pdf) = sample("adb-cds-nr-2014.pdf") else {
@@ -195,6 +196,11 @@ fn adb_cds_2014_inferred_coeng_and_aa() {
             // Drawn after a fake-bold glyph set in another font inside `q ... Q`.
             "ផ្ដោតសំខាន់លើការផលិតទំនិញ",
             "ដើម្បីបង្កលក្ខណៈឱ្យប្រទេសនេះ",
+            // `ឆ` and the right half of `ៅ` were dropped from the font; named from the agreeing
+            // labels of the ligatures they build.
+            "ពេលជាច្រើនឆ្នាំ",
+            "ប្រទេសកម្ពុជានៅតែជាប្រទេស",
+            "ផ្សាយនៅថ្ងៃនេះ",
         ],
     );
     assert!(
