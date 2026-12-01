@@ -18,7 +18,7 @@
 .cs .small{font-size:14px} .cs .muted{color:var(--muted)}
 .cs .tbl.sum td,.cs .tbl.sum th{white-space:normal}
 .cs section>h2:first-child{margin-top:0}
-.plain{border-left:3px solid var(--accent);background:var(--surface);border-radius:0 var(--r) var(--r) 0;padding:11px 15px;margin:0 0 18px;font-size:15.5px}
+.plain{margin:0 0 16px}
 .plain b:first-child{color:var(--accent)}
 
 /* collapsible technical detail */

@@ -121,8 +121,8 @@ select the text in a PDF viewer (even if it pastes as garbage), khpdf can read i
    embedded font's own tables instead: `cmap`, glyph names, and `GSUB` substitutions run
    backwards.
 2. **Rebuild stripped fonts.** Subsets often lose those tables. khpdf restores Khmer OS fonts
-   from the family's fixed glyph layout, infers the dropped `្` and `ា` glyphs from their role
-   in ligatures, and borrows mappings from a sibling subset of the same font.
+   from the family's fixed glyph layout, and infers the dropped `្` and `ា` glyphs from their
+   role in ligatures.
 3. **Visual to logical order.** PDFs store `េ ែ ៃ ្រ` where they are drawn, before the
    consonant. khpdf moves them back into Unicode order and rejoins split vowels such as `ើ`.
 4. **Legacy fonts.** Limon text is Latin letters that only look Khmer. khpdf rejoins it

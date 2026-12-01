@@ -192,7 +192,14 @@ fn adb_cds_2014_inferred_coeng_and_aa() {
             "លោកស្រី Cyn-Young",
             "បានប្រកាសផ្សព្វផ្សាយ",
             "មានភាពរឹងមាំ",
+            // Drawn after a fake-bold glyph set in another font inside `q ... Q`.
+            "ផ្ដោតសំខាន់លើការផលិតទំនិញ",
+            "ដើម្បីបង្កលក្ខណៈឱ្យប្រទេសនេះ",
         ],
+    );
+    assert!(
+        !md.chars().any(|c| matches!(c as u32, 0x0100..=0x024F)),
+        "raw glyph numbers leaked as Latin Extended letters:\n{md}"
     );
 }
 

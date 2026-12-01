@@ -112,17 +112,34 @@ impl<'a> SpanCollector<'a> {
         };
 
         let mut ctm = initial_ctm;
-        let mut ctm_stack: Vec<[f32; 6]> = Vec::new();
+        // `q`/`Q` save and restore the whole graphics state, which includes the text font and
+        // the text parameters (size, spacing, scaling, leading, rise), not only the CTM. Word
+        // sets a fake-bold font inside `q ... Q` and relies on `Q` to switch back.
+        let mut gs_stack: Vec<([f32; 6], Option<String>, TextState)> = Vec::new();
         let mut ts = TextState::default();
         let mut in_text = false;
         let mut current_font_key: Option<String> = None;
 
         for op in content.operations {
             match op.operator.as_str() {
-                "q" => ctm_stack.push(ctm),
+                "q" => gs_stack.push((ctm, current_font_key.clone(), ts)),
                 "Q" => {
-                    if let Some(prev) = ctm_stack.pop() {
-                        ctm = prev;
+                    if let Some((prev_ctm, prev_font, prev_ts)) = gs_stack.pop() {
+                        ctm = prev_ctm;
+                        if prev_font != current_font_key {
+                            if let Some(f) = prev_font.as_deref().and_then(|k| fonts.get(k)) {
+                                if f.is_cid && f.has_embedded_font {
+                                    self.last_cid_font = Some(f.clone());
+                                }
+                            }
+                        }
+                        current_font_key = prev_font;
+                        // The text matrices belong to the text object, not the graphics state.
+                        ts = TextState {
+                            tm: ts.tm,
+                            tlm: ts.tlm,
+                            ..prev_ts
+                        };
                     }
                 }
                 "cm" if op.operands.len() >= 6 => {

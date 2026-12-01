@@ -208,3 +208,77 @@ fn reads_sideways_text_along_its_baseline() {
         assert!(page.width > page.height, "page should be read in landscape");
     }
 }
+
+/// `Q` restores the font that was current before `q`. Word draws a single fake-bold glyph
+/// with another font inside `q ... Q` and goes on with the previous font after `Q`.
+#[test]
+fn restores_font_after_graphics_state_pop() {
+    let mut doc = LopdfDoc::with_version("1.4");
+    let pages_id = doc.new_object_id();
+    let font = |doc: &mut LopdfDoc, target: &str| {
+        let cmap = format!(
+            "/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n1 beginbfchar\n<0001> <{target}>\nendbfchar\nendcmap\n"
+        );
+        let cmap_id = doc.add_object(Stream::new(dictionary! {}, cmap.into_bytes()));
+        doc.add_object(dictionary! {
+            "Type" => "Font",
+            "Subtype" => "Type0",
+            "BaseFont" => "KhmerOSBattambang",
+            "Encoding" => "Identity-H",
+            "ToUnicode" => cmap_id,
+        })
+    };
+    let ka = font(&mut doc, "1780"); // ក
+    let kha = font(&mut doc, "1781"); // ខ
+    let resources_id = doc.add_object(dictionary! {
+        "Font" => dictionary! { "F1" => ka, "F2" => kha },
+    });
+    let glyphs = |n: usize| Object::string_literal([0x00, 0x01].repeat(n));
+    let content = Content {
+        operations: vec![
+            Operation::new("BT", vec![]),
+            Operation::new("Tf", vec!["F1".into(), 12.into()]),
+            Operation::new("Td", vec![72.into(), 700.into()]),
+            Operation::new("Tj", vec![glyphs(3)]),
+            Operation::new("ET", vec![]),
+            Operation::new("q", vec![]),
+            Operation::new("BT", vec![]),
+            Operation::new("Tf", vec!["F2".into(), 12.into()]),
+            Operation::new("Td", vec![200.into(), 700.into()]),
+            Operation::new("Tj", vec![glyphs(1)]),
+            Operation::new("ET", vec![]),
+            Operation::new("Q", vec![]),
+            Operation::new("BT", vec![]),
+            Operation::new("Td", vec![72.into(), 650.into()]),
+            Operation::new("Tj", vec![glyphs(3)]),
+            Operation::new("ET", vec![]),
+        ],
+    };
+    let content_id = doc.add_object(Stream::new(dictionary! {}, content.encode().unwrap()));
+    let page_id = doc.add_object(dictionary! {
+        "Type" => "Page",
+        "Parent" => pages_id,
+        "MediaBox" => vec![0.into(), 0.into(), 595.into(), 842.into()],
+        "Resources" => resources_id,
+        "Contents" => content_id,
+    });
+    doc.objects.insert(
+        pages_id,
+        Object::Dictionary(
+            dictionary! { "Type" => "Pages", "Kids" => vec![page_id.into()], "Count" => 1 },
+        ),
+    );
+    let catalog_id = doc.add_object(dictionary! { "Type" => "Catalog", "Pages" => pages_id });
+    doc.trailer.set("Root", catalog_id);
+    let mut pdf = Vec::new();
+    doc.save_to(&mut pdf).unwrap();
+
+    let opts = ExtractOptions::default();
+    let md = render_markdown(&extract_pdf_bytes(&pdf, &opts).unwrap(), &opts);
+    assert_eq!(
+        md.matches('ខ').count(),
+        1,
+        "only the glyph inside q ... Q uses F2:\n{md}"
+    );
+    assert_eq!(md.matches('ក').count(), 6, "F1 is back after Q:\n{md}");
+}
