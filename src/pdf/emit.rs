@@ -51,6 +51,16 @@ impl SpanCollector<'_> {
             // label) is replaced; where the font knows the glyph, the font still wins.
             if let Some(actual) = self.marked_content.iter_mut().flatten().next() {
                 for (i, (_, chunk, method, width)) in decoded.iter_mut().enumerate() {
+                    if actual.whole_span {
+                        *method = RecoveryMethod::ActualText;
+                        if actual.emitted {
+                            chunk.clear();
+                        } else {
+                            actual.emitted = true;
+                            *chunk = actual.text.clone();
+                        }
+                        continue;
+                    }
                     if !matches!(
                         *method,
                         RecoveryMethod::ToUnicode | RecoveryMethod::RawFallback

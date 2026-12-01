@@ -398,3 +398,60 @@ fn unknown_two_byte_glyphs_become_replacement_characters() {
         "{text}"
     );
 }
+
+/// On a page whose `/ActualText` is consistently well formed, a multi-glyph span replaces the
+/// labels of a font that knows no Khmer of its own (World Bank 2023, AKbalthom Naga).
+#[test]
+fn reliable_actual_text_replaces_multi_glyph_spans() {
+    let mut ops = vec![
+        Operation::new("BT", vec![]),
+        Operation::new("Tf", vec!["F1".into(), 12.into()]),
+        Operation::new("Td", vec![72.into(), 700.into()]),
+    ];
+    for _ in 0..20 {
+        let mut props = lopdf::Dictionary::new();
+        // Glyphs labelled `ក` and `ា` (code 1 = ា, code 2 = ក); ActualText says `គោ`.
+        props.set(
+            "ActualText",
+            Object::String(
+                vec![0xFE, 0xFF, 0x17, 0x82, 0x17, 0xC4],
+                lopdf::StringFormat::Hexadecimal,
+            ),
+        );
+        ops.push(Operation::new(
+            "BDC",
+            vec!["Span".into(), Object::Dictionary(props)],
+        ));
+        ops.push(Operation::new(
+            "Tj",
+            vec![Object::string_literal(vec![0, 2, 0, 1])],
+        ));
+        ops.push(Operation::new("EMC", vec![]));
+        ops.push(Operation::new(
+            "Tj",
+            vec![Object::string_literal(vec![0, 3])],
+        ));
+    }
+    ops.push(Operation::new("ET", vec![]));
+    let text = text_of(&one_font_pdf("17B6", ops));
+    assert_eq!(text.matches("គោ").count(), 20, "{text}");
+    assert!(!text.contains("កា"), "{text}");
+}
+
+/// A two-byte code is a glyph number: with an unusable label it is U+FFFD, not the character
+/// that byte would be in a one-byte encoding (glyph 169 is not `©`).
+#[test]
+fn two_byte_codes_never_use_one_byte_encodings() {
+    let ops = vec![
+        Operation::new("BT", vec![]),
+        Operation::new("Tf", vec!["F1".into(), 12.into()]),
+        Operation::new("Td", vec![72.into(), 700.into()]),
+        Operation::new(
+            "Tj",
+            vec![Object::string_literal(vec![0, 2, 0, 0xA9, 0, 2])],
+        ),
+        Operation::new("ET", vec![]),
+    ];
+    let text = text_of(&one_font_pdf("17B6", ops));
+    assert!(!text.contains('©') && text.contains('\u{FFFD}'), "{text}");
+}

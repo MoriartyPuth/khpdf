@@ -226,7 +226,7 @@ for (id, entry) in object_streams.into_inner().unwrap() {
   <div class="viz">
     <div class="tiles" id="tiles-fix"></div>
     <div class="tiles-cap"><span>page 1</span><span>page 11</span></div>
-    <p class="cap">khpdf with the fix, 5 runs, one fingerprint. As an independent check, pypdf resolves the same file to the same records: page 3 from bundle 16857 with 7 fonts, page 10 from 16862.</p>
+    <p class="cap">khpdf with the fix, 5 runs, one fingerprint (fingerprints on this page are from the builds used for this study; later versions mark a few unreadable glyphs differently, so today's checksum differs). As an independent check, pypdf resolves the same file to the same records: page 3 from bundle 16857 with 7 fonts, page 10 from 16862.</p>
   </div>
   <p>The output is now the same on every run and matches what PDF viewers display. A regression test reads pages 2 and 3 of this file and checks that the <span class="kh">ទិដ្ឋភាពទូទៅ</span> header is there.</p>
 </section>

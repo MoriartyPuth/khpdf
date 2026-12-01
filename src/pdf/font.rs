@@ -203,7 +203,9 @@ impl ResolvedFont {
             return (recovered.clone(), *method);
         }
 
-        if code <= u8::MAX as u32 {
+        // One-byte encodings name characters; a two-byte code is a glyph number, so glyph 169
+        // must not become `©`.
+        if !self.is_cid && code <= u8::MAX as u32 {
             if let Some(glyph_name) = self.differences.get(&(code as u8)) {
                 if let Some(u) = glyph_name_to_unicode(glyph_name) {
                     return (u, RecoveryMethod::PdfEncoding);

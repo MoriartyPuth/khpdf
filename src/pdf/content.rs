@@ -64,6 +64,10 @@ pub(crate) struct SpanCollector<'a> {
 pub(crate) struct ActualText {
     pub(crate) text: String,
     pub(crate) emitted: bool,
+    /// Replace every glyph in the sequence, whatever its own decoding. Only on pages whose
+    /// `/ActualText` is consistently well formed; elsewhere a single glyph decoded from its
+    /// label is corrected and the font keeps the final say.
+    pub(crate) whole_span: bool,
 }
 
 impl<'a> SpanCollector<'a> {
@@ -132,6 +136,7 @@ impl<'a> SpanCollector<'a> {
         let mut current_font_key: Option<String> = None;
 
         let ops = &content.operations;
+        let trust_whole_spans = actual_text_is_reliable(ops);
         for (idx, op) in ops.iter().enumerate() {
             match op.operator.as_str() {
                 "q" => gs_stack.push((ctm, current_font_key.clone(), ts)),
@@ -169,13 +174,21 @@ impl<'a> SpanCollector<'a> {
                         .and_then(as_bytes)
                         .map(decode_text_string)
                         .filter(|t| is_trustworthy_actual_text(t))
-                        .filter(|_| {
+                        .and_then(|text| {
                             let font = current_font_key.as_deref().and_then(|k| fonts.get(k));
-                            shows_single_glyph(&ops[idx + 1..], font)
-                        })
-                        .map(|text| ActualText {
-                            text,
-                            emitted: false,
+                            let rest = &ops[idx + 1..];
+                            // Whole-span replacement only for fonts that know no Khmer from
+                            // their own tables (only labels), and only where the labels spell
+                            // something else; where the font knows Khmer, the font wins.
+                            let whole_span = trust_whole_spans
+                                && font.is_some_and(|f| {
+                                    !f.has_khmer_glyphs() && !labels_agree(f, rest, &text)
+                                });
+                            (whole_span || shows_single_glyph(rest, font)).then_some(ActualText {
+                                text,
+                                emitted: false,
+                                whole_span,
+                            })
                         });
                     self.marked_content.push(actual);
                 }
@@ -458,4 +471,72 @@ fn shows_single_glyph(ops: &[lopdf::content::Operation], font: Option<&ResolvedF
         }
     }
     false
+}
+
+/// A content stream's `/ActualText` is reliable when at least 90% of its Khmer entries (and
+/// at least 20 of them) are well formed. Some producers write it consistently (World Bank,
+/// UNICEF); others leave a third of it broken (UNDP, Peace Corps), and there only
+/// single-glyph corrections are used.
+fn actual_text_is_reliable(ops: &[lopdf::content::Operation]) -> bool {
+    let (mut good, mut khmer) = (0usize, 0usize);
+    for op in ops.iter().filter(|op| op.operator == "BDC") {
+        let Some(text) = op
+            .operands
+            .get(1)
+            .and_then(|o| o.as_dict().ok())
+            .and_then(|d| d.get(b"ActualText").ok())
+            .and_then(as_bytes)
+            .map(decode_text_string)
+        else {
+            continue;
+        };
+        if text.chars().any(crate::khmer::is_khmer_char) {
+            khmer += 1;
+            if is_trustworthy_actual_text(&text) {
+                good += 1;
+            }
+        }
+    }
+    khmer >= 20 && good * 10 >= khmer * 9
+}
+
+/// The bytes a marked-content sequence shows with the current font, up to its `EMC`; `None`
+/// when it nests, changes font or draws an XObject.
+fn span_bytes(ops: &[lopdf::content::Operation]) -> Option<Vec<u8>> {
+    let mut bytes = Vec::new();
+    for op in ops {
+        match op.operator.as_str() {
+            "EMC" => return Some(bytes),
+            "BMC" | "BDC" | "Tf" | "Do" => return None,
+            "Tj" | "'" => bytes.extend_from_slice(op.operands.last().and_then(as_bytes)?),
+            "\"" => bytes.extend_from_slice(op.operands.get(2).and_then(as_bytes)?),
+            "TJ" => {
+                for item in op.operands.first()?.as_array().ok()? {
+                    if let Some(b) = as_bytes(item) {
+                        bytes.extend_from_slice(b);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+/// True when the glyphs of the span, decoded as usual, already spell the same letters as the
+/// `/ActualText` (in any order, since glyphs are in drawing order): nothing to correct.
+fn labels_agree(font: &ResolvedFont, ops: &[lopdf::content::Operation], actual: &str) -> bool {
+    let Some(bytes) = span_bytes(ops) else {
+        return false;
+    };
+    let mut decoded: Vec<char> = font
+        .decode_bytes(&bytes)
+        .iter()
+        .flat_map(|(_, text, _, _)| text.chars())
+        .filter(|&c| c != crate::khmer::VISUAL_PREBASE_MARK)
+        .collect();
+    let mut wanted: Vec<char> = actual.chars().collect();
+    decoded.sort_unstable();
+    wanted.sort_unstable();
+    decoded == wanted
 }

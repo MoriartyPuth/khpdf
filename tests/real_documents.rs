@@ -250,7 +250,16 @@ fn licadho_2004_limon_variants() {
         ],
     );
     assert!(!md.contains("ខែរជំរឿន"), "lost ្ម in ខ្មែរ");
-    assert_eq!(md.matches('\u{FFFD}').count(), 0);
+    // The only unreadable glyphs are unlabelled Wingdings bullets; no Khmer is lost.
+    let chars: Vec<char> = md.chars().collect();
+    let khmer_gap = chars.windows(2).any(|w| {
+        (w[0] == '\u{FFFD}' && khpdf_is_khmer(w[1])) || (w[1] == '\u{FFFD}' && khpdf_is_khmer(w[0]))
+    });
+    assert!(!khmer_gap, "unreadable glyph inside Khmer text");
+}
+
+fn khpdf_is_khmer(c: char) -> bool {
+    matches!(c as u32, 0x1780..=0x17FF)
 }
 
 /// Sideways diagram pages (text running vertically in user space) are read along the text.
@@ -338,4 +347,16 @@ fn unicef_2017_actual_text_prebase_vowels() {
     };
     let md = markdown(&pdf, &[4]);
     assert_contains_all(&md, &["ការមានផ្ទៃពោះរបស់ក្មេងជំទង់", "ប្រព័ន្ធការពារកុមារ", "សេចក្តីផ្តើម"]);
+}
+
+/// InDesign with AKbalthom Naga: labels describe whole clusters, the font knows no Khmer of its
+/// own, and the page's `/ActualText` is consistently well formed.
+#[test]
+fn wb_ceu_2023_reliable_actual_text() {
+    let Some(pdf) = sample("wb-ceu-2023.pdf") else {
+        return;
+    };
+    let md = markdown(&pdf, &[8]);
+    assert_contains_all(&md, &["សេចក្តីថ្លែងអំណរគុណ", "បច្ចុប្បន្នភាពសេដ្ឋកិច្ចកម្ពុជា"]);
+    assert!(!md.contains('©'), "glyph numbers leaked as Latin-1:\n{md}");
 }
