@@ -65,7 +65,6 @@
       <a href="${url('docs/')}" ${section === 'docs' ? 'class="on"' : ''}>Docs</a>
       <a href="${url('case-studies/')}" ${section === 'cases' ? 'class="on"' : ''}>Case studies</a>
       <a href="${url('#try')}">Try it</a>
-      <a href="https://pypi.org/project/khmerpdf/">PyPI</a>
     </nav>
     <span class="hspace"></span>
     <button class="searchbtn" type="button" aria-label="Search the docs">${icons.search}<span>Search…</span><kbd>${mac ? '⌘' : 'Ctrl'}</kbd><kbd>K</kbd></button>
