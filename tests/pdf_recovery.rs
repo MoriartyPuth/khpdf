@@ -282,3 +282,119 @@ fn restores_font_after_graphics_state_pop() {
     );
     assert_eq!(md.matches('ក').count(), 6, "F1 is back after Q:\n{md}");
 }
+
+/// Builds a one-page PDF with a single Type0 font whose `/ToUnicode` maps code 1 to `target`,
+/// drawing the given content operations.
+fn one_font_pdf(target: &str, operations: Vec<Operation>) -> Vec<u8> {
+    let mut doc = LopdfDoc::with_version("1.4");
+    let pages_id = doc.new_object_id();
+    let cmap = format!(
+        "/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n2 beginbfchar\n<0001> <{target}>\n<0002> <1780>\nendbfchar\nendcmap\n"
+    );
+    let cmap_id = doc.add_object(Stream::new(dictionary! {}, cmap.into_bytes()));
+    let font = doc.add_object(dictionary! {
+        "Type" => "Font",
+        "Subtype" => "Type0",
+        "BaseFont" => "Battambang",
+        "Encoding" => "Identity-H",
+        "ToUnicode" => cmap_id,
+    });
+    let resources_id = doc.add_object(dictionary! { "Font" => dictionary! { "F1" => font } });
+    let content_id = doc.add_object(Stream::new(
+        dictionary! {},
+        Content { operations }.encode().unwrap(),
+    ));
+    let page_id = doc.add_object(dictionary! {
+        "Type" => "Page",
+        "Parent" => pages_id,
+        "MediaBox" => vec![0.into(), 0.into(), 595.into(), 842.into()],
+        "Resources" => resources_id,
+        "Contents" => content_id,
+    });
+    doc.objects.insert(
+        pages_id,
+        Object::Dictionary(
+            dictionary! { "Type" => "Pages", "Kids" => vec![page_id.into()], "Count" => 1 },
+        ),
+    );
+    let catalog_id = doc.add_object(dictionary! { "Type" => "Catalog", "Pages" => pages_id });
+    doc.trailer.set("Root", catalog_id);
+    let mut pdf = Vec::new();
+    doc.save_to(&mut pdf).unwrap();
+    pdf
+}
+
+fn text_of(pdf: &[u8]) -> String {
+    let opts = ExtractOptions::default();
+    render_markdown(&extract_pdf_bytes(pdf, &opts).unwrap(), &opts)
+}
+
+/// `/ActualText` on a single glyph corrects a wrong label (InDesign labels a pre-base vowel
+/// placeholder `្`); on several glyphs, or when it is malformed, it is ignored.
+#[test]
+fn actual_text_corrects_a_single_mislabelled_glyph() {
+    let span = |text: &[u8], glyphs: &[u8]| {
+        let mut props = lopdf::Dictionary::new();
+        props.set(
+            "ActualText",
+            Object::String(text.to_vec(), lopdf::StringFormat::Hexadecimal),
+        );
+        vec![
+            Operation::new("BDC", vec!["Span".into(), Object::Dictionary(props)]),
+            Operation::new("Tj", vec![Object::string_literal(glyphs.to_vec())]),
+            Operation::new("EMC", vec![]),
+        ]
+    };
+    let page = |inner: Vec<Operation>| {
+        let mut ops = vec![
+            Operation::new("BT", vec![]),
+            Operation::new("Tf", vec!["F1".into(), 12.into()]),
+            Operation::new("Td", vec![72.into(), 700.into()]),
+            Operation::new("Tj", vec![Object::string_literal(vec![0, 2])]),
+        ];
+        ops.extend(inner);
+        ops.push(Operation::new("ET", vec![]));
+        ops
+    };
+    // Code 1 is labelled `្`; ActualText says `ា`.
+    let fixed = text_of(&one_font_pdf(
+        "17D2",
+        page(span(&[0xFE, 0xFF, 0x17, 0xB6], &[0, 1])),
+    ));
+    assert!(fixed.contains("កា"), "{fixed}");
+    // Two glyphs under one ActualText: ignored, labels used.
+    let multi = text_of(&one_font_pdf(
+        "17B6",
+        page(span(&[0xFE, 0xFF, 0x17, 0xC1], &[0, 1, 0, 1])),
+    ));
+    assert!(multi.contains("កាា") && !multi.contains('េ'), "{multi}");
+    // Malformed ActualText (a replacement character): ignored.
+    let broken = text_of(&one_font_pdf(
+        "17B6",
+        page(span(&[0xFE, 0xFF, 0xFF, 0xFD], &[0, 1])),
+    ));
+    assert!(
+        broken.contains("កា") && !broken.contains('\u{FFFD}'),
+        "{broken}"
+    );
+}
+
+/// A two-byte code with no label and no font knowledge is a glyph number, not a character.
+#[test]
+fn unknown_two_byte_glyphs_become_replacement_characters() {
+    let ops = vec![
+        Operation::new("BT", vec![]),
+        Operation::new("Tf", vec!["F1".into(), 12.into()]),
+        Operation::new("Td", vec![72.into(), 700.into()]),
+        Operation::new(
+            "Tj",
+            vec![Object::string_literal(vec![0, 2, 0x02, 0x88, 0, 2])],
+        ),
+        Operation::new("ET", vec![]),
+    ];
+    let text = text_of(&one_font_pdf("17B6", ops));
+    assert!(
+        text.contains('\u{FFFD}') && !text.contains('\u{0288}'),
+        "{text}"
+    );
+}

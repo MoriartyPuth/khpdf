@@ -328,3 +328,14 @@ fn indesign_placeholders_stay_in_place() {
     let md = markdown(&pdf, &[1]);
     assert!(md.contains("របាយការណ៍ប្រចាំ"), "{md}");
 }
+
+/// InDesign labels a pre-base vowel placeholder `្` and gives the real vowel in a
+/// single-glyph `/ActualText`.
+#[test]
+fn unicef_2017_actual_text_prebase_vowels() {
+    let Some(pdf) = sample("unicef-cp-2017.pdf") else {
+        return;
+    };
+    let md = markdown(&pdf, &[4]);
+    assert_contains_all(&md, &["ការមានផ្ទៃពោះរបស់ក្មេងជំទង់", "ប្រព័ន្ធការពារកុមារ", "សេចក្តីផ្តើម"]);
+}

@@ -48,6 +48,8 @@ pub enum RecoveryMethod {
     LegacyLimon,
     LegacyAbc,
     RawFallback,
+    /// Text the producer attached to the glyphs with a marked-content `/ActualText` entry.
+    ActualText,
 }
 
 /// Metadata summarizing a font dictionary encountered on a page.

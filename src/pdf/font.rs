@@ -220,7 +220,11 @@ impl ResolvedFont {
             return (mapped.clone(), RecoveryMethod::ToUnicode);
         }
 
-        if let Some(ch) = char::from_u32(code).filter(|c| !c.is_control()) {
+        // A two-byte code is a glyph number, not a character: printing it as one (U+0288 for
+        // glyph 648) would put plausible-looking but wrong letters in the text.
+        if self.is_cid {
+            ("\u{FFFD}".to_string(), RecoveryMethod::RawFallback)
+        } else if let Some(ch) = char::from_u32(code).filter(|c| !c.is_control()) {
             (ch.to_string(), RecoveryMethod::RawFallback)
         } else {
             ("\u{FFFD}".to_string(), RecoveryMethod::RawFallback)

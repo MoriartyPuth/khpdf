@@ -44,7 +44,44 @@ impl SpanCollector<'_> {
         };
 
         if let Some(f) = font {
-            let decoded = f.decode_bytes(bytes);
+            let mut decoded = f.decode_bytes(bytes);
+            // Inside a single-glyph marked-content sequence with `/ActualText`, the producer
+            // has said what the glyph means.
+            // Only a visible glyph the font itself could not name (decoded from the PDF's
+            // label) is replaced; where the font knows the glyph, the font still wins.
+            if let Some(actual) = self.marked_content.iter_mut().flatten().next() {
+                for (i, (_, chunk, method, width)) in decoded.iter_mut().enumerate() {
+                    if !matches!(
+                        *method,
+                        RecoveryMethod::ToUnicode | RecoveryMethod::RawFallback
+                    ) {
+                        continue;
+                    }
+                    // Some producers put a whole cluster's text (`និ`) on its first glyph (`ន`)
+                    // while the other glyphs keep their own labels; that extends the label
+                    // rather than correcting it, and would double the marks.
+                    let label = chunk.trim_start_matches(crate::khmer::VISUAL_PREBASE_MARK);
+                    let starts_with_consonant = label
+                        .chars()
+                        .next()
+                        .is_some_and(|c| matches!(c as u32, 0x1780..=0x17B3));
+                    if starts_with_consonant && actual.text.starts_with(label) {
+                        continue;
+                    }
+                    *method = RecoveryMethod::ActualText;
+                    if i == 0 && !actual.emitted {
+                        actual.emitted = true;
+                        let mut text = actual.text.clone();
+                        if *width > 0.0 && matches!(text.as_str(), "េ" | "ែ" | "ៃ" | "្រ")
+                        {
+                            text.insert(0, crate::khmer::VISUAL_PREBASE_MARK);
+                        }
+                        *chunk = text;
+                    } else {
+                        chunk.clear();
+                    }
+                }
+            }
             for (code, chunk, method, width_1000) in decoded {
                 // InDesign-style shaping replaces `ភ` + `ា` with a ligature glyph (`ភា`, `ទៅ`)
                 // plus a zero-width placeholder (`nospace`) that `/ToUnicode` labels with the

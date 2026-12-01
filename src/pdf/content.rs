@@ -54,6 +54,16 @@ pub(crate) struct SpanCollector<'a> {
     pub(crate) syllable_text: String,
     /// Characters drawn per baseline direction: right, up, left, down.
     pub(crate) direction_votes: [usize; 4],
+    /// Open marked-content sequences (`BMC`/`BDC` ... `EMC`); `Some` for those carrying an
+    /// `/ActualText` replacement. The outermost one applies to every glyph inside it.
+    pub(crate) marked_content: Vec<Option<ActualText>>,
+}
+
+/// An `/ActualText` replacement for the glyphs of one marked-content sequence. The text is
+/// emitted once, in place of the first glyph drawn; the remaining glyphs only advance.
+pub(crate) struct ActualText {
+    pub(crate) text: String,
+    pub(crate) emitted: bool,
 }
 
 impl<'a> SpanCollector<'a> {
@@ -74,6 +84,7 @@ impl<'a> SpanCollector<'a> {
             rescued_glyph_strings: 0,
             syllable_text: String::new(),
             direction_votes: [0; 4],
+            marked_content: Vec::new(),
         }
     }
 
@@ -120,7 +131,8 @@ impl<'a> SpanCollector<'a> {
         let mut in_text = false;
         let mut current_font_key: Option<String> = None;
 
-        for op in content.operations {
+        let ops = &content.operations;
+        for (idx, op) in ops.iter().enumerate() {
             match op.operator.as_str() {
                 "q" => gs_stack.push((ctm, current_font_key.clone(), ts)),
                 "Q" => {
@@ -146,6 +158,29 @@ impl<'a> SpanCollector<'a> {
                     if let Some(m) = parse_matrix(&op.operands[..6]) {
                         ctm = mul_matrix(m, ctm);
                     }
+                }
+                "BMC" => self.marked_content.push(None),
+                "BDC" => {
+                    let actual = op
+                        .operands
+                        .get(1)
+                        .and_then(|o| o.as_dict().ok())
+                        .and_then(|d| d.get(b"ActualText").ok())
+                        .and_then(as_bytes)
+                        .map(decode_text_string)
+                        .filter(|t| is_trustworthy_actual_text(t))
+                        .filter(|_| {
+                            let font = current_font_key.as_deref().and_then(|k| fonts.get(k));
+                            shows_single_glyph(&ops[idx + 1..], font)
+                        })
+                        .map(|text| ActualText {
+                            text,
+                            emitted: false,
+                        });
+                    self.marked_content.push(actual);
+                }
+                "EMC" => {
+                    self.marked_content.pop();
                 }
                 "BT" => {
                     in_text = true;
@@ -364,4 +399,63 @@ impl<'a> SpanCollector<'a> {
         }
         ts.tm = mul_matrix([1.0, 0.0, 0.0, 1.0, tx, 0.0], ts.tm);
     }
+}
+
+/// Decodes a PDF text string: UTF-16BE with a byte-order mark, otherwise PDFDocEncoding
+/// (Latin-1 for the characters that matter here).
+pub(crate) fn decode_text_string(bytes: &[u8]) -> String {
+    if let Some(rest) = bytes.strip_prefix(&[0xFE, 0xFF]) {
+        let units: Vec<u16> = rest
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|p| u16::from_be_bytes(*p))
+            .collect();
+        String::from_utf16_lossy(&units)
+    } else {
+        bytes.iter().map(|&b| b as char).collect()
+    }
+}
+
+/// Some producers write `/ActualText` that is itself broken: replacement characters, control
+/// codes or the same mark twice in a row (seen in InDesign exports). Only Khmer replacements
+/// that are well formed are used; anything else leaves the glyphs to be decoded as usual.
+pub(crate) fn is_trustworthy_actual_text(text: &str) -> bool {
+    let is_mark = |c: char| matches!(c as u32, 0x17B4..=0x17D3 | 0x17DD);
+    text.chars().any(crate::khmer::is_khmer_char)
+        && !text.chars().any(|c| c == '\u{FFFD}' || c.is_control())
+        && !text
+            .chars()
+            .zip(text.chars().skip(1))
+            .any(|(a, b)| a == b && is_mark(a))
+}
+
+/// True when the marked-content sequence starting at `ops` (up to its `EMC`) shows exactly one
+/// glyph with one font. `/ActualText` is used only there: a single glyph is unambiguous,
+/// while producers' multi-glyph replacements overlap khpdf's own cluster handling.
+fn shows_single_glyph(ops: &[lopdf::content::Operation], font: Option<&ResolvedFont>) -> bool {
+    let two_byte = font.is_some_and(|f| f.is_cid);
+    let mut bytes = 0usize;
+    let mut depth = 0usize;
+    for op in ops {
+        match op.operator.as_str() {
+            "BMC" | "BDC" => depth += 1,
+            "EMC" if depth == 0 => return bytes == if two_byte { 2 } else { 1 },
+            "EMC" => depth -= 1,
+            "Tf" | "Do" => return false,
+            "Tj" | "'" => bytes += op.operands.last().and_then(as_bytes).map_or(0, <[u8]>::len),
+            "\"" => bytes += op.operands.get(2).and_then(as_bytes).map_or(0, <[u8]>::len),
+            "TJ" => {
+                if let Some(Ok(items)) = op.operands.first().map(|o| o.as_array()) {
+                    bytes += items
+                        .iter()
+                        .filter_map(as_bytes)
+                        .map(<[u8]>::len)
+                        .sum::<usize>();
+                }
+            }
+            _ => {}
+        }
+    }
+    false
 }
