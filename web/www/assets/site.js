@@ -23,7 +23,7 @@
       { title: 'The pipeline', href: 'docs/pipeline/' },
       { title: 'Problems khpdf fixes', href: 'docs/problems/' },
     ] },
-    { group: 'Help', items: [
+    { group: 'Reference', items: [
       { title: 'What it works on', href: 'docs/limitations/' },
       { title: 'Troubleshooting', href: 'docs/troubleshooting/' },
     ] },
@@ -32,9 +32,7 @@
       { title: 'Trust the font, not the label', href: 'case-studies/trust-the-font/' },
       { title: 'Same PDF, different text every run', href: 'case-studies/different-every-run/' },
     ] },
-    { group: 'Reference', items: [
-      { title: 'Cite, license and credits', href: 'docs/cite/' },
-    ] },
+    { title: 'License and credits', href: 'docs/license/' },
   ];
   const PAGES = NAV.flatMap(n => n.items ? n.items.map(i => ({ ...i, group: n.group })) : [n]);
   const url = href => ROOT + href;
