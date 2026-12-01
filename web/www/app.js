@@ -9,7 +9,8 @@ let view = "text";
 
 worker.onmessage = ({ data }) => {
   if (data.type === "version") {
-    $("#version").textContent = `v${data.version}`;
+    const v = $("#version");
+    if (v) v.textContent = `v${data.version}`;
   } else if (data.type === "result" && data.id === jobId) {
     show(data.result);
   } else if (data.type === "error" && data.id === jobId) {

@@ -180,6 +180,11 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px;background:var(--su
 .why b{color:var(--ink);font-weight:600}
 .notefine{font-size:13px;color:var(--faint);margin:10px 2px 0}
 
+/* next steps */
+.nextlist{list-style:none;padding:0;margin:18px 0 0;border-top:1px solid var(--line)}
+.nextlist li{padding:12px 0;border-bottom:1px solid var(--line);color:var(--muted)}
+.nextlist a{font-weight:600}
+
 /* feature grid */
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;margin-top:22px}
 .feat{border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:16px 18px;text-decoration:none;color:var(--ink);display:block}

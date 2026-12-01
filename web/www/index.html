@@ -74,39 +74,15 @@
     </div>
   </section>
 
-  <section id="case-studies">
-    <h2>Case studies</h2>
-    <p class="sub">Two problems told in depth, with interactive figures made from real runs. <a href="case-studies/">All case studies</a>.</p>
-    <div class="grid">
-      <a class="feat" href="case-studies/trust-the-font/"><h3>Trust the font, not the label</h3><code>/ToUnicode · cmap · GSUB</code><p>Word labels one Khmer glyph four different wrong ways in four fonts. How khpdf reads the real letters from the embedded font instead.</p></a>
-      <a class="feat" href="case-studies/different-every-run/"><h3>Same PDF, different text every run</h3><code>incremental updates · lopdf</code><p>Twenty runs, four outputs. A debugging story about a file saved four times and a race in the PDF library.</p></a>
-    </div>
-  </section>
-
-  <section id="cli">
-    <h2>Install and use</h2>
-    <p class="sub">The same engine as a Python package and a command, for single files, whole folders and scripts.</p>
-    <div class="code"><div class="bar"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre data-lang="bash">pip install khmerpdf
-
-khpdf report.pdf -o report.txt     # the format follows the file name
-khpdf docs/ -o out/ -r             # a whole folder</pre></div>
-    <div class="code"><div class="bar"><span>Python</span><button class="copy" type="button">Copy</button></div><pre data-lang="python">import khpdf
-
-text = khpdf.extract("report.pdf")
-doc = khpdf.extract_document("report.pdf")   # pages, blocks, fonts</pre></div>
-    <p class="sub"><a href="docs/install/">Install options</a> · <a href="docs/command-line/">Command line</a> · <a href="docs/python/">Python</a> · <a href="docs/rust/">Rust</a></p>
+  <section id="next">
+    <h2>Next steps</h2>
+    <ul class="nextlist">
+      <li><a href="docs/first-pdf/">Your first PDF</a>: convert a PDF, save the result and read the summary.</li>
+      <li><a href="docs/python/">Python</a> and <a href="docs/command-line/">command line</a>: every option, for one file or a whole folder.</li>
+      <li><a href="docs/pipeline/">How it works</a>: the steps from PDF bytes to clean Unicode text.</li>
+    </ul>
   </section>
 </main>
-
-<footer class="site-footer">
-  <span>khpdf <span id="version"></span> · Apache-2.0</span>
-  <a href="docs/">Docs</a>
-  <a href="case-studies/">Case studies</a>
-  <a href="https://github.com/MoriartyPuth/khpdf">Source on GitHub</a>
-  <a href="https://pypi.org/project/khmerpdf/">PyPI</a>
-  <a href="https://moriartyputh.github.io/neam/">Also: Neam, Khmer named entity recognition</a>
-</footer>
-
 <script src="assets/site.js"></script>
 <script src="assets/home.js"></script>
 <script type="module" src="app.js"></script>
