@@ -443,7 +443,7 @@ dependencies = [
 
 [[package]]
 name = "khpdf"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "clap",
  "lopdf",
@@ -456,7 +456,7 @@ dependencies = [
 
 [[package]]
 name = "khpdf-py"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "khpdf",
  "pyo3",
@@ -464,7 +464,7 @@ dependencies = [
 
 [[package]]
 name = "khpdf-web"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "khpdf",
  "serde_json",
