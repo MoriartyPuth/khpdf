@@ -172,6 +172,15 @@ impl ResolvedFont {
     }
 
     fn decode_code(&self, code: u32) -> (String, RecoveryMethod) {
+        // Dingbat fonts (Wingdings and the like) draw list bullets. Their glyphs are labelled
+        // with private-use codes or not at all, and their one-byte slots are Latin letters
+        // (`l` is Wingdings' round bullet), so anything without a real symbol label is a bullet.
+        if self.is_dingbat_font() {
+            return match self.to_unicode.get(&code) {
+                Some(label) if is_real_symbol(label) => (label.clone(), RecoveryMethod::ToUnicode),
+                _ => ("•".to_string(), RecoveryMethod::PdfEncoding),
+            };
+        }
         // Codes of simple (non-CID) fonts are not glyph IDs; they reach the embedded-font
         // tables only through a symbolic font's own code -> glyph cmap.
         let font_derived = if self.is_cid {
@@ -233,6 +242,26 @@ impl ResolvedFont {
         }
     }
 
+    /// Fonts that hold pictures (bullets, arrows, check marks) rather than letters.
+    fn is_dingbat_font(&self) -> bool {
+        let name = self
+            .base_font
+            .rsplit('+')
+            .next()
+            .unwrap_or(&self.base_font)
+            .to_ascii_lowercase()
+            .replace([' ', '-', '_'], "");
+        [
+            "wingdings",
+            "webdings",
+            "zapfdingbats",
+            "dingbats",
+            "monotypesorts",
+        ]
+        .iter()
+        .any(|d| name.starts_with(d))
+    }
+
     pub fn char_width(&self, code: u32) -> f32 {
         if let Some(&w) = self.widths.get(&code) {
             return w;
@@ -259,4 +288,14 @@ impl ResolvedFont {
     pub fn legacy_family_name(&self) -> Option<String> {
         self.legacy_family.map(|f| f.as_str().to_string())
     }
+}
+
+/// A label that names an actual symbol (`▪`, `✓`, `➢`): not empty, not private-use, not a
+/// letter or digit (a dingbat glyph labelled `l` is not the letter l).
+fn is_real_symbol(label: &str) -> bool {
+    !label.is_empty()
+        && !is_suspicious_to_unicode(label)
+        && label
+            .chars()
+            .all(|c| !c.is_alphanumeric() && !c.is_whitespace() && !c.is_control())
 }

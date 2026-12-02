@@ -455,3 +455,63 @@ fn two_byte_codes_never_use_one_byte_encodings() {
     let text = text_of(&one_font_pdf("17B6", ops));
     assert!(!text.contains('©') && text.contains('\u{FFFD}'), "{text}");
 }
+
+/// Wingdings draws its round bullet in the `l` slot and labels glyphs with private-use codes;
+/// without a real symbol label a dingbat glyph is a bullet, and the line becomes a list item.
+#[test]
+fn dingbat_glyphs_become_bullets() {
+    let mut doc = LopdfDoc::with_version("1.4");
+    let pages_id = doc.new_object_id();
+    let wingdings = doc.add_object(dictionary! {
+        "Type" => "Font",
+        "Subtype" => "TrueType",
+        "BaseFont" => "ABCDEF+Wingdings-Regular",
+        "Encoding" => "WinAnsiEncoding",
+    });
+    let cmap = b"/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n1 beginbfchar\n<0001> <1780>\nendbfchar\nendcmap\n".to_vec();
+    let cmap_id = doc.add_object(Stream::new(dictionary! {}, cmap));
+    let khmer = doc.add_object(dictionary! {
+        "Type" => "Font",
+        "Subtype" => "Type0",
+        "BaseFont" => "Battambang",
+        "Encoding" => "Identity-H",
+        "ToUnicode" => cmap_id,
+    });
+    let resources_id = doc.add_object(dictionary! {
+        "Font" => dictionary! { "F1" => wingdings, "F2" => khmer },
+    });
+    let ops = vec![
+        Operation::new("BT", vec![]),
+        Operation::new("Tf", vec!["F1".into(), 12.into()]),
+        Operation::new("Td", vec![72.into(), 700.into()]),
+        Operation::new("Tj", vec![Object::string_literal(b"l".to_vec())]),
+        Operation::new("Tf", vec!["F2".into(), 12.into()]),
+        Operation::new("Td", vec![12.into(), 0.into()]),
+        Operation::new("Tj", vec![Object::string_literal(vec![0, 1, 0, 1])]),
+        Operation::new("ET", vec![]),
+    ];
+    let content_id = doc.add_object(Stream::new(
+        dictionary! {},
+        Content { operations: ops }.encode().unwrap(),
+    ));
+    let page_id = doc.add_object(dictionary! {
+        "Type" => "Page",
+        "Parent" => pages_id,
+        "MediaBox" => vec![0.into(), 0.into(), 595.into(), 842.into()],
+        "Resources" => resources_id,
+        "Contents" => content_id,
+    });
+    doc.objects.insert(
+        pages_id,
+        Object::Dictionary(
+            dictionary! { "Type" => "Pages", "Kids" => vec![page_id.into()], "Count" => 1 },
+        ),
+    );
+    let catalog_id = doc.add_object(dictionary! { "Type" => "Catalog", "Pages" => pages_id });
+    doc.trailer.set("Root", catalog_id);
+    let mut pdf = Vec::new();
+    doc.save_to(&mut pdf).unwrap();
+    let text = text_of(&pdf);
+    assert!(text.contains("• កក") || text.contains("- កក"), "{text}");
+    assert!(!text.contains('l'), "{text}");
+}

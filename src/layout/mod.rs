@@ -55,8 +55,44 @@ pub fn reconstruct_blocks(spans: &[TextSpan], normalize_khmer: bool) -> Vec<Bloc
 
         // List item heuristic: bullet or Khmer/Arabic numeral marker.
         if let Some((marker, rest)) = split_list_item(trimmed) {
-            blocks.push(Block::ListItem { marker, text: rest });
-            i += 1;
+            // A long bulleted item wraps onto lines indented past its bullet; keep them with it.
+            // Only after symbol bullets: numbered markers also start section headings
+            // (`១. ២ ...`), whose next line is a new paragraph.
+            let marker_x = line_left(line);
+            let bullet = matches!(marker.as_str(), "•" | "▪" | "◦");
+            let mut text = rest;
+            let mut prev_y = line.y;
+            let mut j = i + 1;
+            while bullet && j < lines.len() {
+                let next = &lines[j];
+                let next_trimmed = next.full_text.trim();
+                // No heading test here: a line indented past the marker and set close below
+                // it continues the item, even when its size differs from the page's median
+                // (small bullets pull that median down in Limon documents set at 22pt).
+                if next_trimmed.is_empty()
+                    || next.cells.len() >= 2
+                    || split_list_item(next_trimmed).is_some()
+                    || (prev_y - next.y).abs() > body_size.max(next.font_size) * 1.85
+                    || line_left(next) < marker_x + body_size * 0.5
+                    // just past the bullet, not a line of the next column
+                    || line_left(next) > marker_x + body_size * 3.0
+                {
+                    break;
+                }
+                if !text.ends_with(' ') {
+                    text.push(' ');
+                }
+                text.push_str(next_trimmed);
+                prev_y = next.y;
+                j += 1;
+            }
+            let text = if normalize_khmer {
+                normalize_khmer_text(&text)
+            } else {
+                text
+            };
+            blocks.push(Block::ListItem { marker, text });
+            i = j;
             continue;
         }
 
@@ -98,6 +134,11 @@ pub fn reconstruct_blocks(spans: &[TextSpan], normalize_khmer: bool) -> Vec<Bloc
     }
 
     blocks
+}
+
+/// Left edge of a line's text.
+fn line_left(line: &crate::layout::lines::VisualLine) -> f32 {
+    line.cells.iter().map(|c| c.0).fold(f32::INFINITY, f32::min)
 }
 
 #[cfg(test)]
@@ -148,6 +189,41 @@ mod tests {
             Block::Table {
                 headers: vec!["ល.រ".to_string(), "ឈ្មោះ".to_string()],
                 rows: vec![vec!["១".to_string(), "ភ្នំពេញ".to_string()]],
+            }
+        );
+    }
+
+    /// A bulleted item that wraps keeps its indented lines; a numbered section heading does
+    /// not swallow the paragraph after it, and a line far to the right is another column.
+    #[test]
+    fn bulleted_items_keep_their_wrapped_lines() {
+        let spans = vec![
+            span("• ការពារ", 100.0, 300.0, 700.0, 12.0),
+            span("សិទ្ធិមនុស្ស។", 118.0, 300.0, 684.0, 12.0),
+            span("• ការអប់រំ", 100.0, 300.0, 668.0, 12.0),
+            span("១. ២ គម្រោង", 100.0, 300.0, 640.0, 12.0),
+            span("គម្រោងមានគោលបំណង", 118.0, 300.0, 624.0, 12.0),
+        ];
+        let blocks = reconstruct_blocks(&spans, true);
+        assert_eq!(
+            blocks[0],
+            Block::ListItem {
+                marker: "•".to_string(),
+                text: "ការពារ សិទ្ធិមនុស្ស។".to_string()
+            }
+        );
+        assert_eq!(
+            blocks[1],
+            Block::ListItem {
+                marker: "•".to_string(),
+                text: "ការអប់រំ".to_string()
+            }
+        );
+        assert!(matches!(&blocks[2], Block::ListItem { marker, .. } if marker == "១."));
+        assert_eq!(
+            blocks[3],
+            Block::Paragraph {
+                text: "គម្រោងមានគោលបំណង".to_string()
             }
         );
     }
