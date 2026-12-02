@@ -180,6 +180,13 @@ pip install dist/khmerpdf-*macosx*.whl && python -m unittest discover -s python/
 twine upload dist/*                               # publish to PyPI
 ```
 
+## Status
+
+khpdf is feature-complete and in maintenance mode: no new features are planned, and changes
+are fixes and support for new fonts as documents turn up. If a Khmer PDF comes out wrong, please
+[open an issue](https://github.com/MoriartyPuth/khpdf/issues) with the file (or a link to it)
+and the page number.
+
 ## License
 
 [Apache-2.0](LICENSE)
