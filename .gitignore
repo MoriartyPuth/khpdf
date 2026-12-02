@@ -6,3 +6,5 @@
 /web/www/pkg
 /.claude
 /dist
+/eval/work
+/eval/reference
