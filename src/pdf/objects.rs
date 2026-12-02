@@ -61,6 +61,49 @@ pub(crate) fn page_geometry(pdf: &LopdfDoc, page_id: ObjectId, quarter_turns: u8
     }
 }
 
+/// Maps points from the reading-oriented page `page_geometry` built back to the page as viewers
+/// display it: the crop box turned by `/Rotate`, origin top left, y down (the space of
+/// `pdftotext -bbox`).
+pub(crate) struct DisplayMap {
+    quarter_turns: u8,
+    rotate: u16,
+    width: f32,
+    height: f32,
+}
+
+impl DisplayMap {
+    pub(crate) fn new(pdf: &LopdfDoc, page_id: ObjectId, quarter_turns: u8) -> Self {
+        let unturned = page_geometry(pdf, page_id, 0);
+        let rotate = inherited_attr(pdf, page_id, b"Rotate")
+            .and_then(as_f32)
+            .map_or(0, |r| ((r / 90.0).round() as i64).rem_euclid(4) as u16 * 90);
+        DisplayMap {
+            quarter_turns: quarter_turns % 4,
+            rotate,
+            width: unturned.width,
+            height: unturned.height,
+        }
+    }
+
+    pub(crate) fn point(&self, x: f32, y: f32) -> [f32; 2] {
+        let (w, h) = (self.width, self.height);
+        // Undo the reading turn: back to the crop box, origin bottom left.
+        let (x, y) = match self.quarter_turns {
+            1 => (w - y, x),
+            2 => (w - x, h - y),
+            3 => (y, h - x),
+            _ => (x, y),
+        };
+        // Turn clockwise by /Rotate and put the origin at the top left.
+        match self.rotate {
+            90 => [y, x],
+            180 => [w - x, y],
+            270 => [h - y, w - x],
+            _ => [x, h - y],
+        }
+    }
+}
+
 pub(crate) fn read_stream_bytes(stream: &lopdf::Stream) -> Option<Vec<u8>> {
     if stream.dict.get(b"Filter").is_ok() {
         stream
@@ -149,5 +192,39 @@ pub(crate) fn prefer_xref_object_versions(doc: &mut LopdfDoc) {
                 doc.objects.insert((id, 0), obj);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::DisplayMap;
+
+    /// A 600 x 800 page; the point 10 pt right of and 20 pt above its bottom-left corner.
+    fn map(quarter_turns: u8, rotate: u16) -> DisplayMap {
+        DisplayMap {
+            quarter_turns,
+            rotate,
+            width: 600.0,
+            height: 800.0,
+        }
+    }
+
+    #[test]
+    fn display_map_applies_rotate() {
+        // No /Rotate: origin to the top left.
+        assert_eq!(map(0, 0).point(10.0, 20.0), [10.0, 780.0]);
+        // Turned clockwise: the bottom-left corner goes to the top left.
+        assert_eq!(map(0, 90).point(10.0, 20.0), [20.0, 10.0]);
+        assert_eq!(map(0, 180).point(10.0, 20.0), [590.0, 20.0]);
+        assert_eq!(map(0, 270).point(10.0, 20.0), [780.0, 590.0]);
+    }
+
+    #[test]
+    fn display_map_undoes_reading_turn() {
+        // page_geometry's quarter turn 1 maps (x, y) to (y, 600 - x); undo it first.
+        assert_eq!(map(1, 0).point(20.0, 590.0), [10.0, 780.0]);
+        // Turn 2 maps (x, y) to (600 - x, 800 - y); turn 3 maps (x, y) to (800 - y, x).
+        assert_eq!(map(2, 0).point(590.0, 780.0), [10.0, 780.0]);
+        assert_eq!(map(3, 0).point(780.0, 10.0), [10.0, 780.0]);
     }
 }

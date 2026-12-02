@@ -1,6 +1,6 @@
 //! Turns decoded glyph runs into positioned spans, joining fragments in stream order.
 
-use crate::model::{RecoveryMethod, TextSpan};
+use crate::model::{RecoveryMethod, TextSpan, Word};
 use crate::pdf::content::{SpanCollector, TextState};
 use crate::pdf::font::ResolvedFont;
 use crate::pdf::objects::{mul_matrix, transform_point};
@@ -28,6 +28,12 @@ impl SpanCollector<'_> {
         // wider than this starts a new segment so each cell stays its own span.
         let column_gap = 1.2 * ts.font_size * scale_h;
         let mut segments: Vec<(String, f32, f32)> = vec![(String::new(), 0.0, 0.0)];
+        // With `ExtractOptions::words`: each segment's words as `(text, start, end)` along the
+        // baseline. A word ends at a whitespace glyph; zero-width marks join the word they
+        // follow without widening it.
+        let track_words = self.options.words;
+        let mut segment_words: Vec<Vec<(String, f32, f32)>> = vec![Vec::new()];
+        let mut in_word = false;
 
         // Word occasionally switches footnotes and tables to a one-byte font (non-embedded
         // Arial, or a one-byte Khmer OS subset) while still writing two-byte Khmer glyph IDs (`01 cb 02 45 …`); every viewer
@@ -125,16 +131,30 @@ impl SpanCollector<'_> {
                 let word_extra = if code == 0x20 { ts.word_space } else { 0.0 };
                 let dx =
                     ((width_1000 / 1000.0) * ts.font_size + ts.char_space + word_extra) * scale_h;
+                let glyph_start = total_advance;
                 total_advance += dx;
+                let is_space = chunk.chars().all(char::is_whitespace);
+                if track_words && !chunk.is_empty() {
+                    let words = segment_words.last_mut().expect("at least one segment");
+                    match (is_space, in_word, words.last_mut()) {
+                        (true, _, _) => in_word = false,
+                        (false, true, Some(word)) => {
+                            word.0.push_str(&chunk);
+                            word.2 = word.2.max(total_advance);
+                        }
+                        _ => {
+                            words.push((chunk.clone(), glyph_start, total_advance));
+                            in_word = true;
+                        }
+                    }
+                }
                 let current = segments.last_mut().expect("at least one segment");
-                if dx > column_gap
-                    && chunk.chars().all(char::is_whitespace)
-                    && !current.0.trim().is_empty()
-                {
+                if dx > column_gap && is_space && !current.0.trim().is_empty() {
                     // Keep the space on the closing segment: if the segments are rejoined
                     // (a justified line, not a table), the word break survives.
                     current.0.push_str(&chunk);
                     segments.push((String::new(), total_advance, total_advance));
+                    segment_words.push(Vec::new());
                 } else {
                     current.0.push_str(&chunk);
                     current.2 = total_advance;
@@ -143,6 +163,11 @@ impl SpanCollector<'_> {
         } else {
             let fallback = String::from_utf8_lossy(bytes).into_owned();
             total_advance = (fallback.chars().count() as f32) * ts.font_size * 0.5 * scale_h;
+            segment_words = vec![fallback
+                .split_whitespace()
+                .next()
+                .map(|_| vec![(fallback.trim().to_string(), 0.0, total_advance)])
+                .unwrap_or_default()];
             segments = vec![(fallback, 0.0, total_advance)];
             methods.push(RecoveryMethod::RawFallback);
         }
@@ -177,14 +202,43 @@ impl SpanCollector<'_> {
             );
             transform_point(m, 0.0, 0.0)
         };
-        for (text, start, end) in segments {
+        // A word's box: the four corners of its run from the font's descent to its ascent,
+        // through the text and page matrices (so it also holds for rotated text).
+        let (ascent, descent) = font.map_or((1000.0, -400.0), |f| (f.ascent, f.descent));
+        let word_box = |(text, start, end): (String, f32, f32)| {
+            let corner = |offset: f32, rise_1000: f32| {
+                let rise = ts.rise + rise_1000 / 1000.0 * ts.font_size;
+                let m = mul_matrix(
+                    mul_matrix([1.0, 0.0, 0.0, 1.0, offset, rise], tm_start),
+                    ctm,
+                );
+                transform_point(m, 0.0, 0.0)
+            };
+            let corners = [
+                corner(start, descent),
+                corner(start, ascent),
+                corner(end, descent),
+                corner(end, ascent),
+            ];
+            let xs = corners.map(|c| c[0]);
+            let ys = corners.map(|c| c[1]);
+            Word {
+                text,
+                x0: xs.iter().copied().fold(f32::INFINITY, f32::min),
+                y0: ys.iter().copied().fold(f32::INFINITY, f32::min),
+                x1: xs.iter().copied().fold(f32::NEG_INFINITY, f32::max),
+                y1: ys.iter().copied().fold(f32::NEG_INFINITY, f32::max),
+            }
+        };
+        for ((text, start, end), words) in segments.into_iter().zip(segment_words) {
             if text.is_empty() {
                 continue;
             }
+            let words: Vec<Word> = words.into_iter().map(word_box).collect();
             let [x0, y0] = at(start);
             let [x1, _] = at(end);
             let (lo, hi) = (x0.min(x1), x0.max(x1));
-            if self.try_extend_span(&text, legacy, lo, hi, y0, effective_size, &methods) {
+            if self.try_extend_span(&text, &words, legacy, lo, hi, y0, effective_size, &methods) {
                 continue;
             }
             self.spans.push(TextSpan {
@@ -198,6 +252,7 @@ impl SpanCollector<'_> {
                 bold: font.is_some_and(|f| f.bold),
                 recovery_methods: methods.clone(),
                 legacy,
+                words,
             });
         }
     }
@@ -214,9 +269,11 @@ impl SpanCollector<'_> {
     ///
     /// Legacy and Unicode text never mix in one span; whitespace-only fragments join either.
     #[allow(clippy::too_many_arguments)]
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn try_extend_span(
         &mut self,
         text: &str,
+        words: &[Word],
         legacy: Option<crate::khmer::LegacyFontFamily>,
         x0: f32,
         x1: f32,
@@ -275,6 +332,20 @@ impl SpanCollector<'_> {
         {
             last.text.push(' ');
         }
+        // The fragment's first word continues the span's last word unless a space separates
+        // them (one the PDF drew, or the one just inserted for a gap).
+        let mut words = words.iter();
+        if !last.text.ends_with(char::is_whitespace) && !text.starts_with(char::is_whitespace) {
+            if let (Some(prev), Some(first)) = (last.words.last_mut(), words.as_slice().first()) {
+                prev.text.push_str(&first.text);
+                prev.x0 = prev.x0.min(first.x0);
+                prev.y0 = prev.y0.min(first.y0);
+                prev.x1 = prev.x1.max(first.x1);
+                prev.y1 = prev.y1.max(first.y1);
+                words.next();
+            }
+        }
+        last.words.extend(words.cloned());
         last.text.push_str(text);
         last.x1 = last.x1.max(x1);
         for m in methods {

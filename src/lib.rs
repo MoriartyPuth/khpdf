@@ -10,7 +10,9 @@ use std::fs;
 use std::path::Path;
 
 pub use error::{KhpdfError, Result};
-pub use model::{Block, Document, ExtractOptions, FontReport, OutputFormat, Page, RecoveryMethod};
+pub use model::{
+    Block, Document, ExtractOptions, FontReport, OutputFormat, Page, RecoveryMethod, Word,
+};
 pub use render::{render_json, render_markdown, render_text};
 
 /// Reads a PDF file from disk and extracts its structured Khmer document representation.

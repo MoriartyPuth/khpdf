@@ -155,6 +155,47 @@ pub(crate) fn build_resolved_font(
         }
     }
 
+    // A simple font with neither /Widths nor an embedded program is drawn with the standard
+    // font metrics (Helvetica for Arial, Times for Times New Roman).
+    let standard = (!is_cid && widths.is_empty() && hmtx_widths.is_empty())
+        .then(|| crate::pdf::standard_widths::standard_font(&base_font))
+        .flatten();
+    if let Some(standard) = &standard {
+        for code in 0u8..=255 {
+            let ch = differences
+                .get(&code)
+                .and_then(|name| crate::pdf::glyph_names::glyph_name_to_unicode(name))
+                .and_then(|u| u.chars().next())
+                .or_else(|| {
+                    crate::pdf::glyph_names::decode_single_byte_encoding(
+                        code,
+                        encoding_name.as_deref(),
+                    )
+                });
+            if let Some(w) = ch.and_then(|c| standard.widths.width(c)) {
+                widths.insert(code as u32, w);
+            }
+        }
+    }
+
+    // Khmer stacks marks well above and below the line, so fall back to generous extents
+    // when the descriptor gives none (or nonsense).
+    let metric = |key: &[u8]| {
+        descriptor_dict
+            .and_then(|fd| fd.get(key).ok())
+            .and_then(|o| pdf.dereference(o).ok())
+            .and_then(|(_, o)| as_f32(o))
+    };
+    let (default_ascent, default_descent) = standard.as_ref().map_or((1000.0, -400.0), |s| {
+        (s.extents.0 as f32, s.extents.1 as f32)
+    });
+    let ascent = metric(b"Ascent")
+        .filter(|a| (300.0..=3000.0).contains(a))
+        .unwrap_or(default_ascent);
+    let descent = metric(b"Descent")
+        .filter(|d| (-2000.0..=0.0).contains(d) && *d != 0.0)
+        .unwrap_or(default_descent);
+
     let legacy_family = if options.decode_legacy_fonts {
         detect_legacy_font(&base_font)
     } else {
@@ -180,6 +221,8 @@ pub(crate) fn build_resolved_font(
         num_glyphs,
         symbol_code_to_gid,
         font_program,
+        ascent,
+        descent,
     }
 }
 

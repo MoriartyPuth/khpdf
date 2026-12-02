@@ -50,7 +50,16 @@ def extract(
     )
 
 
-def extract_document(source: Source, *, pages: Optional[Iterable[int]] = None) -> dict[str, Any]:
+def extract_document(
+    source: Source, *, pages: Optional[Iterable[int]] = None, words: bool = False
+) -> dict[str, Any]:
     """Return the structured document: pages with blocks (headings, paragraphs, lists,
-    tables), fonts, whether each page needs OCR, and warnings."""
-    return json.loads(extract(source, format="json", pages=pages))
+    tables), fonts, whether each page needs OCR, and warnings.
+
+    words: also list every word with its box on the page, under each page's "words":
+    {"text", "x0", "y0", "x1", "y1"} in points, origin at the top-left corner.
+    """
+    data = extract_bytes(
+        _read(source), "json", list(pages) if pages is not None else None, False, words
+    )
+    return json.loads(data)

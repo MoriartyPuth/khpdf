@@ -61,6 +61,13 @@
 }</pre></div>
 <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Block type</th><th>Fields</th></tr></thead><tbody><tr><td><code>heading</code></td><td><code>level</code> (1–3), <code>text</code></td></tr><tr><td><code>paragraph</code></td><td><code>text</code></td></tr><tr><td><code>list_item</code></td><td><code>marker</code>, <code>text</code></td></tr><tr><td><code>table</code></td><td><code>headers</code> (list of cells), <code>rows</code> (list of lists)</td></tr></tbody></table></div>
 <p><code>page_count</code> is the number of pages in the file; <code>pages</code> holds only the pages you asked for. <code>width</code> and <code>height</code> are in points (1/72 inch), measured in reading orientation. <code>warnings</code> lists anything worth knowing about the page, such as fonts with no mapping, sideways pages that were turned, or text drawn twice that was dropped.</p>
+<h3 id="words">Word positions</h3>
+<p>With <code>--words</code> (or <code>words=True</code> in Python), each page also has a <code>words</code> list: every word in drawing order with its box, in points.</p>
+<div class="code"><div class="bar"><span>JSON</span><button class="copy" type="button">Copy</button></div><pre data-lang="json">&quot;words&quot;: [
+  {&quot;text&quot;: &quot;ការបណ្តុះបណ្តាលក្នុងពេលបម្រើការងារ(IST)&quot;, &quot;x0&quot;: 56.69, &quot;y0&quot;: 57.21, &quot;x1&quot;: 255.18, &quot;y1&quot;: 77.09},
+  {&quot;text&quot;: &quot;សម្រាប់&quot;, &quot;x0&quot;: 258.23, &quot;y0&quot;: 57.21, &quot;x1&quot;: 291.96, &quot;y1&quot;: 77.09}
+]</pre></div>
+<p>Boxes are on the page as viewers show it: the crop box turned by the page's rotation, origin at the top-left corner, <code>y</code> growing downwards, the same space as <code>pdftotext -bbox</code>. <code>x0</code>, <code>y0</code> is a box's top-left corner and <code>x1</code>, <code>y1</code> its bottom-right; a box reaches from the font's ascent to its descent, so it covers Khmer marks above and below the line. A word is text between spaces. Khmer is often written without spaces between words, so a Khmer &quot;word&quot; may be a whole phrase. On a page khpdf turned to read sideways text, <code>width</code> and <code>height</code> are in reading orientation while word boxes stay on the displayed page.</p>
 
 <nav id="pager" aria-label="Previous and next page"></nav>
 </main>

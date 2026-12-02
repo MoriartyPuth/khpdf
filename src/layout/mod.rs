@@ -158,6 +158,7 @@ mod tests {
             bold: false,
             recovery_methods: vec![RecoveryMethod::ToUnicode],
             legacy: None,
+            words: Vec::new(),
         }
     }
 

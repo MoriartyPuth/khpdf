@@ -5,12 +5,12 @@ use std::collections::HashMap;
 use lopdf::{Document as LopdfDoc, ObjectId};
 
 use crate::error::Result;
-use crate::khmer::{decode_legacy_text, resolve_visual_prebase};
+use crate::khmer::{decode_legacy_text, normalize_khmer_text, resolve_visual_prebase};
 use crate::layout::reconstruct_blocks;
-use crate::model::{Document, ExtractOptions, FontReport, Page};
+use crate::model::{Document, ExtractOptions, FontReport, Page, TextSpan, Word};
 use crate::pdf::content::SpanCollector;
 use crate::pdf::font::ResolvedFont;
-use crate::pdf::objects::{page_geometry, prefer_xref_object_versions};
+use crate::pdf::objects::{page_geometry, prefer_xref_object_versions, DisplayMap};
 use crate::pdf::overprint::drop_overprinted_spans;
 use crate::pdf::resources::collect_page_resources;
 
@@ -98,6 +98,7 @@ pub(crate) fn extract_single_page(
                 blocks: Vec::new(),
                 fonts: font_reports,
                 warnings,
+                words: Vec::new(),
             });
         }
     };
@@ -132,10 +133,15 @@ pub(crate) fn extract_single_page(
         }
     }
     for span in &mut spans {
-        span.text = match span.legacy.take() {
-            Some(family) => decode_legacy_text(&span.text, family),
-            None => resolve_visual_prebase(&span.text),
+        let legacy = span.legacy.take();
+        let decode = |text: &str| match legacy {
+            Some(family) => decode_legacy_text(text, family),
+            None => resolve_visual_prebase(text),
         };
+        span.text = decode(&span.text);
+        for word in &mut span.words {
+            word.text = decode(&word.text);
+        }
     }
     if turns != 0 {
         warnings.push(format!(
@@ -162,6 +168,12 @@ pub(crate) fn extract_single_page(
     }
 
     let blocks = reconstruct_blocks(&spans, options.normalize_khmer);
+    let words = if options.words {
+        let display = DisplayMap::new(pdf, page_id, turns);
+        page_words(&spans, &display, options.normalize_khmer)
+    } else {
+        Vec::new()
+    };
 
     Ok(Page {
         number: page_num,
@@ -171,5 +183,39 @@ pub(crate) fn extract_single_page(
         blocks,
         fonts: font_reports,
         warnings,
+        words,
     })
+}
+
+/// The spans' words in drawing order, with boxes on the page as displayed (see `DisplayMap`),
+/// rounded to 0.01 pt.
+fn page_words(spans: &[TextSpan], display: &DisplayMap, normalize: bool) -> Vec<Word> {
+    let round = |v: f32| (v * 100.0).round() / 100.0;
+    spans
+        .iter()
+        .flat_map(|s| &s.words)
+        .filter_map(|w| {
+            let text = w.text.trim();
+            let text = if normalize {
+                normalize_khmer_text(text)
+            } else {
+                text.to_string()
+            };
+            let corners = [
+                display.point(w.x0, w.y0),
+                display.point(w.x0, w.y1),
+                display.point(w.x1, w.y0),
+                display.point(w.x1, w.y1),
+            ];
+            let xs = corners.map(|c| c[0]);
+            let ys = corners.map(|c| c[1]);
+            (!text.trim().is_empty()).then(|| Word {
+                text,
+                x0: round(xs.iter().copied().fold(f32::INFINITY, f32::min)),
+                y0: round(ys.iter().copied().fold(f32::INFINITY, f32::min)),
+                x1: round(xs.iter().copied().fold(f32::NEG_INFINITY, f32::max)),
+                y1: round(ys.iter().copied().fold(f32::NEG_INFINITY, f32::max)),
+            })
+        })
+        .collect()
 }

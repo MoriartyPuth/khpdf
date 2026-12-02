@@ -21,6 +21,8 @@ pub struct ExtractOptions {
     pub normalize_khmer: bool,
     /// Attempt legacy Limon/ABC decoding when font metadata or heuristics match.
     pub decode_legacy_fonts: bool,
+    /// List every word with its position on the page (`Page::words`).
+    pub words: bool,
 }
 
 impl Default for ExtractOptions {
@@ -30,6 +32,7 @@ impl Default for ExtractOptions {
             page_markers: false,
             normalize_khmer: true,
             decode_legacy_fonts: true,
+            words: false,
         }
     }
 }
@@ -81,6 +84,27 @@ pub struct TextSpan {
     /// Set while `text` still holds raw legacy Latin-slot characters awaiting decoding.
     #[serde(skip)]
     pub legacy: Option<LegacyFontFamily>,
+    /// The span's words with their boxes, in the span's coordinates (origin bottom left,
+    /// y up). Filled only when `ExtractOptions::words` is set.
+    #[serde(skip)]
+    pub words: Vec<Word>,
+}
+
+/// A word and the box its glyphs occupy, from the font's ascent to its descent.
+///
+/// In `Page::words` the box is in PDF points on the page as viewers display it, like
+/// `pdftotext -bbox`: the crop box turned by the page's `/Rotate`, origin at the top-left
+/// corner, y growing downwards; `x0`, `y0` is the box's top-left corner and `x1`, `y1` its
+/// bottom-right. (`Page::width`/`height` are the page as khpdf reads it, which can differ
+/// for a page it turned to read sideways text.) A word is text between spaces; Khmer is
+/// often written without spaces between words, so a Khmer "word" may be a whole phrase.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Word {
+    pub text: String,
+    pub x0: f32,
+    pub y0: f32,
+    pub x1: f32,
+    pub y1: f32,
 }
 
 /// Structured content blocks reconstructed from spatial spans.
@@ -114,6 +138,10 @@ pub struct Page {
     pub blocks: Vec<Block>,
     pub fonts: Vec<FontReport>,
     pub warnings: Vec<String>,
+    /// Every word in drawing order with its box on the displayed page (see `Word`), when
+    /// `ExtractOptions::words` is set.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub words: Vec<Word>,
 }
 
 /// Top-level extracted PDF document.

@@ -36,6 +36,16 @@ class ApiTest(unittest.TestCase):
         doc = khpdf.extract_document(pdf.read_bytes(), pages=[1])
         self.assertEqual([p["number"] for p in doc["pages"]], [1])
 
+    def test_words(self):
+        pdf = sample("adb-ado-2017.pdf")
+        page = khpdf.extract_document(pdf, pages=[1], words=True)["pages"][0]
+        self.assertTrue(page["words"])
+        word = page["words"][0]
+        self.assertLess(word["x0"], word["x1"])
+        self.assertLess(word["y0"], word["y1"])
+        plain = khpdf.extract_document(pdf, pages=[1])["pages"][0]
+        self.assertNotIn("words", plain)
+
     def test_scans_are_reported(self):
         doc = khpdf.extract_document(sample("gov-moh.pdf"))
         self.assertTrue(all(p["needs_ocr"] for p in doc["pages"]))

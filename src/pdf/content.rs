@@ -393,7 +393,7 @@ impl<'a> SpanCollector<'a> {
                     return;
                 }
             }
-            if self.try_extend_span(" ", None, x0, x0 + tx.abs(), y0, effective_size, &[]) {
+            if self.try_extend_span(" ", &[], None, x0, x0 + tx.abs(), y0, effective_size, &[]) {
                 ts.tm = mul_matrix([1.0, 0.0, 0.0, 1.0, tx, 0.0], ts.tm);
                 return;
             }
@@ -408,6 +408,7 @@ impl<'a> SpanCollector<'a> {
                 bold: false,
                 recovery_methods: vec![RecoveryMethod::PdfEncoding],
                 legacy: None,
+                words: Vec::new(),
             });
         }
         ts.tm = mul_matrix([1.0, 0.0, 0.0, 1.0, tx, 0.0], ts.tm);

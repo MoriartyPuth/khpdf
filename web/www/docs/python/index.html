@@ -28,8 +28,8 @@ doc = khpdf.extract_document(&quot;report.pdf&quot;)                # dict</pre>
 <div class="code"><div class="bar"><span>Signature</span><button class="copy" type="button">Copy</button></div><pre data-lang="python">khpdf.extract(source, *, format=&quot;text&quot;, pages=None, page_markers=False) -&gt; str</pre></div>
 <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Argument</th><th></th></tr></thead><tbody><tr><td><code>source</code></td><td>A file path (<code>str</code> or <code>pathlib.Path</code>) or the PDF's <code>bytes</code>.</td></tr><tr><td><code>format</code></td><td><code>"text"</code> (default), <code>"markdown"</code> or <code>"json"</code>.</td></tr><tr><td><code>pages</code></td><td>1-based page numbers to keep, e.g. <code>[1, 2]</code> or <code>range(1, 4)</code>. All pages by default.</td></tr><tr><td><code>page_markers</code></td><td>Mark where each page starts.</td></tr></tbody></table></div>
 <h2 id="extract-document">extract_document</h2>
-<div class="code"><div class="bar"><span>Signature</span><button class="copy" type="button">Copy</button></div><pre data-lang="python">khpdf.extract_document(source, *, pages=None) -&gt; dict</pre></div>
-<p>Returns the JSON output as a Python dict: pages with their blocks, fonts, OCR flag and warnings. See <a href="../output/#json">The output</a> for the fields.</p>
+<div class="code"><div class="bar"><span>Signature</span><button class="copy" type="button">Copy</button></div><pre data-lang="python">khpdf.extract_document(source, *, pages=None, words=False) -&gt; dict</pre></div>
+<p>Returns the JSON output as a Python dict: pages with their blocks, fonts, OCR flag and warnings. With <code>words=True</code>, each page also lists every word with its box (<a href="../output/#words">Word positions</a>). See <a href="../output/#json">The output</a> for the fields.</p>
 <div class="code"><div class="bar"><span>Python</span><button class="copy" type="button">Copy</button></div><pre data-lang="python">doc = khpdf.extract_document(&quot;report.pdf&quot;)
 for page in doc[&quot;pages&quot;]:
     if page[&quot;needs_ocr&quot;]:

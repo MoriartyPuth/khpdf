@@ -18,17 +18,19 @@ fn to_py_err(err: KhpdfError) -> PyErr {
 
 /// Converts PDF bytes to "text", "markdown" or "json".
 #[pyfunction]
-#[pyo3(signature = (data, format, pages=None, page_markers=false))]
+#[pyo3(signature = (data, format, pages=None, page_markers=false, words=false))]
 fn extract_bytes(
     py: Python<'_>,
     data: Vec<u8>,
     format: &str,
     pages: Option<Vec<u32>>,
     page_markers: bool,
+    words: bool,
 ) -> PyResult<String> {
     let options = ExtractOptions {
         pages: pages.unwrap_or_default(),
         page_markers,
+        words,
         ..ExtractOptions::default()
     };
     let format = format.to_ascii_lowercase();

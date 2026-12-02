@@ -35,6 +35,10 @@ pub struct ResolvedFont {
     pub symbol_code_to_gid: HashMap<u8, u16>,
     /// Raw embedded font program, kept so sibling subsets can be cross-checked.
     pub font_program: Option<std::sync::Arc<Vec<u8>>>,
+    /// Height above and depth below the baseline in 1/1000 em (`Descent` is negative), from
+    /// the font descriptor; used for word boxes.
+    pub ascent: f32,
+    pub descent: f32,
 }
 
 impl ResolvedFont {

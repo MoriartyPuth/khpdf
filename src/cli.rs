@@ -92,6 +92,10 @@ struct Cli {
     #[arg(long)]
     pretty: bool,
 
+    /// In JSON, list every word with its box on the page (points, origin top left).
+    #[arg(long)]
+    words: bool,
+
     /// Print only errors.
     #[arg(short, long)]
     quiet: bool,
@@ -144,6 +148,7 @@ fn run_cli(cli: &Cli) -> Result<usize, String> {
         page_markers: cli.page_markers,
         normalize_khmer: !cli.no_normalize,
         decode_legacy_fonts: !cli.no_legacy,
+        words: cli.words,
     };
 
     let pdfs = collect_pdfs(&cli.inputs, cli.recursive)?;

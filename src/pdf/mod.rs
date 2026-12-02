@@ -1,8 +1,9 @@
 //! PDF parsing: fonts, content streams, and text-span extraction.
 //!
 //! Flow: `extract` drives each page -> `resources` + `font_dict` build fonts (with `font`,
-//! `tounicode`, `embedded`, `gsub`, `glyph_names`, `glyph_shapes`, `khmer_os_glyphs`) ->
-//! `content` interprets operators -> `emit` builds spans -> `overprint` cleans duplicates.
+//! `tounicode`, `embedded`, `gsub`, `glyph_names`, `glyph_shapes`, `khmer_os_glyphs`,
+//! `standard_widths`) -> `content` interprets operators -> `emit` builds spans (and words)
+//! -> `overprint` cleans duplicates.
 
 mod content;
 mod embedded;
@@ -17,6 +18,7 @@ pub mod khmer_os_glyphs;
 mod objects;
 mod overprint;
 mod resources;
+mod standard_widths;
 mod tounicode;
 
 pub use extract::extract_pdf_bytes;

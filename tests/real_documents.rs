@@ -401,3 +401,73 @@ fn licadho_2014_khmer_os_content_outlines() {
         ],
     );
 }
+
+fn words(pdf: &[u8], page: u32) -> Vec<khpdf::Word> {
+    let options = ExtractOptions {
+        pages: vec![page],
+        words: true,
+        ..ExtractOptions::default()
+    };
+    let doc = extract_pdf_bytes(pdf, &options).expect("extraction succeeds");
+    doc.pages.into_iter().next().expect("page").words
+}
+
+/// Asserts that a word with `text` has the box `(x0, y0, x1, y1)` within 0.2 pt (values
+/// from `pdftotext -bbox`, which uses the same page space).
+fn assert_word_box(words: &[khpdf::Word], text: &str, expected: (f32, f32, f32, f32)) {
+    let found = words.iter().find(|w| w.text == text);
+    let Some(w) = found else {
+        panic!(
+            "no word {text:?} in {:?}",
+            words.iter().map(|w| &w.text).collect::<Vec<_>>()
+        );
+    };
+    let got = (w.x0, w.y0, w.x1, w.y1);
+    let close = |a: f32, b: f32| (a - b).abs() <= 0.2;
+    assert!(
+        close(got.0, expected.0)
+            && close(got.1, expected.1)
+            && close(got.2, expected.2)
+            && close(got.3, expected.3),
+        "{text}: got {got:?}, expected {expected:?}"
+    );
+}
+
+/// Word boxes: Khmer from an InDesign Content subset, rotated Helvetica set without /Widths
+/// (standard font metrics), and a `/Rotate 90` page read sideways. Expected boxes are
+/// pdftotext's.
+#[test]
+fn word_boxes_match_pdftotext() {
+    if let Some(pdf) = sample("peacecorps-2025.pdf") {
+        let w = words(&pdf, 18);
+        assert_word_box(
+            &w,
+            "ការបណ្តុះបណ្តាលក្នុងពេលបម្រើការងារ(IST)",
+            (56.69, 57.21, 255.18, 77.09),
+        );
+    }
+    if let Some(pdf) = sample("wb-khmer.pdf") {
+        let w = words(&pdf, 1);
+        assert_word_box(&w, "Authorized", (8.82, 22.74, 18.07, 70.54));
+    }
+    if let Some(pdf) = sample("unfpa-srh-2016.pdf") {
+        let w = words(&pdf, 58);
+        assert_word_box(&w, "DHS", (587.28, 87.15, 608.87, 107.82));
+    }
+}
+
+/// Without `ExtractOptions::words`, pages carry no words and the JSON has no `words` key.
+#[test]
+fn words_only_when_asked() {
+    let Some(pdf) = sample("wb-khmer.pdf") else {
+        return;
+    };
+    let options = ExtractOptions {
+        pages: vec![1],
+        ..ExtractOptions::default()
+    };
+    let doc = extract_pdf_bytes(&pdf, &options).expect("extraction succeeds");
+    assert!(doc.pages[0].words.is_empty());
+    let json = khpdf::render_json(&doc, false).expect("json");
+    assert!(!json.contains("\"words\""));
+}
