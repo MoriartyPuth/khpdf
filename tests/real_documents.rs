@@ -471,3 +471,23 @@ fn words_only_when_asked() {
     let json = khpdf::render_json(&doc, false).expect("json");
     assert!(!json.contains("\"words\""));
 }
+
+/// QuarkXPress with CHHAY fonts, which use the Limon layout: decoded as Limon.
+#[test]
+fn ilo_c169_chhay_fonts() {
+    let Some(pdf) = sample("ilo-c169.pdf") else {
+        return;
+    };
+    let md = markdown(&pdf, &[2, 5]);
+    assert_contains_all(
+        &md,
+        &[
+            "អនុសញ្ញាលេខ ១៦៩",
+            "ជនជាតិដើមភាគតិច",
+            "នៅក្នុងរដ្ឋឯករាជ្យ",
+            "គោលនយោបាយទូទៅ",
+            "វប្បធម៌ និងសេដ្ឋកិច្ចរបស់គេ",
+        ],
+    );
+    assert!(!md.contains("enAkñúg"), "undecoded Limon in:\n{md}");
+}

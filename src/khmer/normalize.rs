@@ -188,20 +188,24 @@ fn emit_cluster(cluster: &mut KhmerCluster, out: &mut String) {
         cluster.vowels.retain(|&c| c != '\u{17C1}');
     }
 
-    // Fonts draw the register shifters ៉/៊ with the same lowered glyph as ុ when an upper
-    // vowel sits above, so they decode as ុ. A syllable cannot carry ុ plus an upper vowel,
-    // so restore the shifter: ៉ for the consonants that take it, ៊ otherwise.
-    if cluster.registers.is_empty()
-        && cluster.vowels.iter().any(|c| {
-            matches!(
-                c,
-                '\u{17B7}' | '\u{17B8}' | '\u{17B9}' | '\u{17BA}' | '\u{17BE}'
-            )
-        })
-    {
+    // Fonts draw the register shifters ៉/៊ with the same lowered glyph as ុ when a mark sits
+    // above them: an upper vowel (`ស៊ី`) or the ំ of ាំ (`ស៊ាំ`), so they decode as ុ. A
+    // syllable cannot carry ុ plus such a vowel, so restore the shifter: ៉ for the consonants
+    // that take it, ៊ otherwise. (ុ with ំ alone is real: ខ្ញុំ. ុ after a bare ា is a below
+    // vowel drawn late, which `reattach_subscript_below_vowels` moves back.)
+    let upper_vowel = cluster.vowels.iter().any(|c| {
+        matches!(
+            c,
+            '\u{17B7}' | '\u{17B8}' | '\u{17B9}' | '\u{17BA}' | '\u{17BE}'
+        )
+    });
+    let aam = cluster.vowels.contains(&'\u{17B6}') && cluster.signs.contains(&'\u{17C6}');
+    if cluster.registers.is_empty() && (upper_vowel || aam) {
         if let Some(pos) = cluster.vowels.iter().position(|&c| c == '\u{17BB}') {
             cluster.vowels.remove(pos);
-            let shifter = if matches!(cluster.base, 'ង' | 'ញ' | 'ន' | 'ម' | 'យ' | 'រ' | 'វ' | 'ប')
+            // The shifter belongs to the last consonant of the stack (`បន្ស៊ាំ`, `ម្យ៉ាង`).
+            let last = cluster.coengs.last().map_or(cluster.base, |&(_, sub)| sub);
+            let shifter = if matches!(last, 'ង' | 'ញ' | 'ន' | 'ម' | 'យ' | 'រ' | 'វ' | 'ប')
             {
                 '\u{17C9}'
             } else {
@@ -278,6 +282,14 @@ mod tests {
         assert_eq!(normalize_khmer_text("កម្ពជាុ"), "កម្ពុជា");
         // Lowered register shifter decoded as ុ.
         assert_eq!(normalize_khmer_text("រុស្សុី"), "រុស្ស៊ី");
+        // ... also under the ំ of ាំ (Content draws ស៊ាំ as សា + lowered ៊ + ំ).
+        assert_eq!(normalize_khmer_text("សាុំខ្លួន"), "ស៊ាំខ្លួន");
+        assert_eq!(normalize_khmer_text("ញាុំ"), "ញ៉ាំ");
+        // The shifter goes by the last consonant of the stack.
+        assert_eq!(normalize_khmer_text("បន្សាុំ"), "បន្ស៊ាំ");
+        // ុ with ំ alone, or with ះ, is a real ុ.
+        assert_eq!(normalize_khmer_text("ខ្ញុំ"), "ខ្ញុំ");
+        assert_eq!(normalize_khmer_text("ពុះ"), "ពុះ");
         assert_eq!(normalize_khmer_text("ប៉ុន្តែ"), "ប៉ុន្តែ");
         // ើ drawn as េ + ី.
         assert_eq!(normalize_khmer_text("េកីត"), "កើត");

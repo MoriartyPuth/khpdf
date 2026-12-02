@@ -30,8 +30,13 @@ pub fn detect_legacy_font(base_font: &str) -> Option<LegacyFontFamily> {
         .unwrap_or(base_font)
         .to_ascii_lowercase();
 
-    if clean.contains("limon") || clean.contains("lmntt") || clean.starts_with("limn") {
-        // Matches: LimonS1, LimonR1, LmnTTFantBig, LmnTTOse, LmnTT*, LimnXxx…
+    if clean.contains("limon")
+        || clean.contains("lmntt")
+        || clean.starts_with("limn")
+        || clean.starts_with("chhay")
+    {
+        // Matches: LimonS1, LimonR1, LmnTTFantBig, LmnTTOse, LmnTT*, LimnXxx…, and the
+        // CHHAY fonts, which use the Limon layout (ILO's 2006 Khmer C169 translation).
         Some(LegacyFontFamily::Limon)
     } else if clean.starts_with("abc") || clean.contains("abc-") || clean.contains("abc_") {
         Some(LegacyFontFamily::Abc)
@@ -77,6 +82,11 @@ mod tests {
         assert_eq!(
             detect_legacy_font("ABC-Text-01"),
             Some(LegacyFontFamily::Abc)
+        );
+        // The CHHAY fonts (CHHAYTEXT1, CHHAYROUND1, CHHAYSTYLE2) use the Limon layout.
+        assert_eq!(
+            detect_legacy_font("ILBFPC+CHHAYTEXT1"),
+            Some(LegacyFontFamily::Limon)
         );
         assert_eq!(detect_legacy_font("KhmerOSBattambang"), None);
     }
