@@ -140,8 +140,7 @@ pub(crate) fn prefer_xref_object_versions(doc: &mut LopdfDoc) {
         let Some(Object::Stream(stream)) = doc.objects.get(&(container, 0)) else {
             continue;
         };
-        let mut stream = stream.clone();
-        let Ok(objstm) = lopdf::ObjectStream::new(&mut stream) else {
+        let Ok(objstm) = lopdf::ObjectStream::new(stream) else {
             continue;
         };
         let objects = parsed.entry(container).or_insert(objstm.objects);

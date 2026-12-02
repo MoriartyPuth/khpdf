@@ -18,7 +18,7 @@ categories = ["text-processing", "command-line-utilities"]
 clap = { version = "4", features = ["derive"] }
 # rayon (default) loads object streams in parallel; with incremental updates the same object
 # can live in several streams and the winner becomes random, so keep loading sequential.
-lopdf = { version = "0.35", default-features = false, features = ["nom_parser", "chrono_time"] }
+lopdf = { version = "0.47", default-features = false }
 read-fonts = "0.25"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

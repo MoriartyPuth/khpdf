@@ -14,6 +14,9 @@ use crate::pdf::objects::{page_geometry, prefer_xref_object_versions};
 use crate::pdf::overprint::drop_overprinted_spans;
 use crate::pdf::resources::collect_page_resources;
 
+/// Largest decompressed content stream read for one page (the largest sample page is ~3 MB).
+const MAX_PAGE_CONTENT_BYTES: usize = 512 * 1024 * 1024;
+
 /// Extracts structured pages, layout blocks, and font provenance from raw PDF bytes.
 pub fn extract_pdf_bytes(bytes: &[u8], options: &ExtractOptions) -> Result<Document> {
     let mut pdf = LopdfDoc::load_mem(bytes)?;
@@ -82,7 +85,8 @@ pub(crate) fn extract_single_page(
         }
     }
 
-    let content_bytes = match pdf.get_page_content(page_id) {
+    // Bounded so that a small compressed stream cannot inflate without limit.
+    let content_bytes = match pdf.get_page_content_with_limit(page_id, MAX_PAGE_CONTENT_BYTES) {
         Ok(b) => b,
         Err(err) => {
             warnings.push(format!("Failed to decode page content stream: {err}"));
