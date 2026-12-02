@@ -198,7 +198,27 @@ impl ResolvedFont {
         // `ត្រ`). When the embedded font itself identifies a Khmer glyph, trust the font.
         if let Some((recovered, method)) = font_derived {
             if recovered.chars().any(is_khmer_char) {
+                // Subscript ដ and ត are drawn alike, so an outline match reads both as ្ត;
+                // a label that says ្ដ there decides.
+                if *method == RecoveryMethod::GlyphShape {
+                    if let Some(label) = self.to_unicode.get(&code) {
+                        if differs_only_in_subscript_da(recovered, label) {
+                            return (label.clone(), RecoveryMethod::ToUnicode);
+                        }
+                    }
+                }
                 return (recovered.clone(), *method);
+            }
+            // An empty zero-width placeholder in a font identified by its outlines: the
+            // cluster glyph before it already reads as the vowel its label repeats.
+            if recovered.is_empty()
+                && *method == RecoveryMethod::GlyphShape
+                && self
+                    .to_unicode
+                    .get(&code)
+                    .is_none_or(|label| label.chars().any(is_khmer_char))
+            {
+                return (String::new(), *method);
             }
         }
 
@@ -290,6 +310,16 @@ impl ResolvedFont {
     }
 }
 
+/// True when `label` is `shape_text` with some subscript ត (`្ត`) written as subscript ដ (`្ដ`).
+fn differs_only_in_subscript_da(shape_text: &str, label: &str) -> bool {
+    let (a, b): (Vec<char>, Vec<char>) = (shape_text.chars().collect(), label.chars().collect());
+    a.len() == b.len()
+        && a != b
+        && a.iter().zip(&b).enumerate().all(|(i, (&x, &y))| {
+            x == y || (x == '\u{178F}' && y == '\u{178A}' && i > 0 && a[i - 1] == '\u{17D2}')
+        })
+}
+
 /// A label that names an actual symbol (`▪`, `✓`, `➢`): not empty, not private-use, not a
 /// letter or digit (a dingbat glyph labelled `l` is not the letter l).
 fn is_real_symbol(label: &str) -> bool {
@@ -298,4 +328,19 @@ fn is_real_symbol(label: &str) -> bool {
         && label
             .chars()
             .all(|c| !c.is_alphanumeric() && !c.is_whitespace() && !c.is_control())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::differs_only_in_subscript_da;
+
+    #[test]
+    fn subscript_da_label_may_replace_ta() {
+        assert!(differs_only_in_subscript_da("ណ្តា", "ណ្ដា"));
+        assert!(!differs_only_in_subscript_da("ណ្តា", "ណ្តា"));
+        // A base ត is not a subscript; other letters must agree.
+        assert!(!differs_only_in_subscript_da("តា", "ដា"));
+        assert!(!differs_only_in_subscript_da("ណ្តា", "ណ្ដ"));
+        assert!(!differs_only_in_subscript_da("្ត", "ះ"));
+    }
 }

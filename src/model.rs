@@ -44,6 +44,8 @@ pub enum RecoveryMethod {
     GsubReverse,
     /// Built-in glyph layout of the Khmer OS font family.
     KhmerOsTemplate,
+    /// Glyph outline identical to one of a published open font (see `pdf::glyph_shapes`).
+    GlyphShape,
     PdfEncoding,
     LegacyLimon,
     LegacyAbc,

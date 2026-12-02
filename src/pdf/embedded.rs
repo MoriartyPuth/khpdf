@@ -6,10 +6,11 @@ use read_fonts::{FontRef, TableProvider};
 
 use crate::model::RecoveryMethod;
 use crate::pdf::glyph_names::glyph_name_to_unicode;
+use crate::pdf::glyph_shapes::{match_glyph_shapes, GLYPH_SHAPES};
 use crate::pdf::gsub::apply_gsub_reverse;
 
 /// Recovers glyph-to-Unicode mappings and advance widths directly from embedded
-/// TrueType/OpenType font bytes (`cmap`, `post`, `GSUB`, and `hmtx`).
+/// TrueType/OpenType font bytes (`cmap`, `post`, outlines, `GSUB`, and `hmtx`).
 pub fn inspect_embedded_font(font_bytes: &[u8]) -> EmbeddedFontInfo {
     let mut gid_map: HashMap<u16, (String, RecoveryMethod)> = HashMap::new();
     let mut widths: HashMap<u16, f32> = HashMap::new();
@@ -102,6 +103,21 @@ pub fn inspect_embedded_font(font_bytes: &[u8]) -> EmbeddedFontInfo {
                 }
             }
         }
+    }
+
+    // 3b. Outlines identical to those of a published open font: subsets that kept only the
+    //     shapes (no cmap, names or GSUB) still identify their glyphs.
+    //     Their empty zero-width placeholders read as nothing (`ResolvedFont::decode_code`).
+    let shapes = match_glyph_shapes(&font, GLYPH_SHAPES);
+    for (gid, text) in shapes.texts {
+        gid_map
+            .entry(gid)
+            .or_insert_with(|| (text.to_string(), RecoveryMethod::GlyphShape));
+    }
+    for gid in shapes.blank {
+        gid_map
+            .entry(gid)
+            .or_insert_with(|| (String::new(), RecoveryMethod::GlyphShape));
     }
 
     // 4. Reverse GSUB lookup: recover ligature/coeng/contextual glyphs whose cmap/post entries were stripped.

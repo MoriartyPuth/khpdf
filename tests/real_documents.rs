@@ -360,3 +360,44 @@ fn wb_ceu_2023_reliable_actual_text() {
     assert_contains_all(&md, &["សេចក្តីថ្លែងអំណរគុណ", "បច្ចុប្បន្នភាពសេដ្ឋកិច្ចកម្ពុជា"]);
     assert!(!md.contains('©'), "glyph numbers leaked as Latin-1:\n{md}");
 }
+
+/// InDesign subsets of Content keep only glyph outlines and label them wrongly; the glyphs are
+/// identified by their exact outline (`pdf::glyph_shapes`). Content draws whole clusters
+/// (`នៅ`, `ពេ`) as one glyph plus an empty placeholder that must not add a vowel.
+#[test]
+fn peacecorps_2025_content_outlines() {
+    let Some(pdf) = sample("peacecorps-2025.pdf") else {
+        return;
+    };
+    let md = markdown(&pdf, &[18]);
+    assert_contains_all(
+        &md,
+        &[
+            "ការបណ្តុះបណ្តាលក្នុងពេលបម្រើការងារ",
+            "សម្រាប់ ក្រុម K១៦ នៅខែមករា ឆ្នាំ ២០២៥",
+            "អ្នកស្ម័គ្រចិត្ត ដោយ ផ្តល់",
+            "បន្ថែម ផ្នែក ភាសា បច្ចេកទេស និង វប្បធម៌",
+            "ការប្តេជ្ញាចិត្តចំពោះការបម្រើ",
+            "ទូទាំង ប្រទេសកម្ពុជា",
+        ],
+    );
+    assert!(!md.contains('\u{FFFD}'), "replacement characters in:\n{md}");
+}
+
+/// Khmer OS Content subsets in an InDesign CS6 report match the Content outlines too.
+#[test]
+fn licadho_2014_khmer_os_content_outlines() {
+    let Some(pdf) = sample("licadho-hrd-2014.pdf") else {
+        return;
+    };
+    let md = markdown(&pdf, &[2, 16]);
+    assert_contains_all(
+        &md,
+        &[
+            "របាយការណ៍សង្ខេបចេញផ្សាយ ខែធ្នូ ឆ្នាំ២០១៥",
+            "ប្រព័ន្ធផ្សព្វផ្សាយ",
+            "ព្រះសង្ឃ",
+            "ប្រធានអង្គការ",
+        ],
+    );
+}
