@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Case studies · khpdf</title>
+<meta name="description" content="Two case studies from khpdf: recovering Khmer letters from the embedded font when the PDF's labels are wrong, and a PDF that gave different text on every run.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23b3192d'/><text x='16' y='23' font-size='18' text-anchor='middle' fill='white' font-family='sans-serif'>ក</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+Khmer:wght@400;600&family=Noto+Serif+Khmer:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/site.css">
+<link rel="stylesheet" href="cs.css">
+</head>
+<body data-root="../" data-page="case-studies/">
+<div class="layout">
+<aside class="sidebar" id="sidebar" aria-label="Docs pages"></aside>
+<main class="cs">
+
+<header class="hero">
+  <div class="eyebrow">khpdf case studies</div>
+  <h1>Case studies</h1>
+  <p class="lede">khpdf turns Khmer PDFs into correct Unicode text. Each case study looks at one problem from building it: what went wrong, why, how it was found and how much the fix changed. A plain explanation comes first, with technical detail underneath.</p>
+</header>
+
+<section>
+  <h2><a href="trust-the-font/">Trust the font, not the label</a></h2>
+  <p>In a 54-page World Bank report made in Word, 34,277 of the 83,821 Khmer glyphs drawn carry a label that disagrees with the embedded font, so copied text comes out scrambled. khpdf reads the letters from the font itself and recovers the heading <span class="kh">ការរៀបចំក្របខ័ណ្ឌគ្រប់គ្រង</span> where <code>pdftotext</code> gives <span class="kh">ការររៀបចំត្រកបខ័ណឌត្ររប់ត្ររង</span>.</p>
+  <p class="small muted">Contents: a glyph-by-glyph explorer of a real heading, one glyph with four different labels, the pipeline that asks the font, identical Khmer OS shapes in reports seven years apart, and finding <span class="kh">្</span> and <span class="kh">ា</span> from the jobs they do.</p>
+</section>
+<section>
+  <h2><a href="different-every-run/">Same PDF, different text every run</a></h2>
+  <p>Twenty runs on the same UNDP report gave four different outputs. The cause was a race in the PDF library over a page saved in four copies. Turning the race off made every run identical but left 8 of 11 pages wrong; reading the file's own index made them right.</p>
+  <p class="small muted">Contents: a replay of the 20 real runs, a map of the copies inside the file, the race in lopdf, and the two fixes.</p>
+</section>
+<p class="small muted">Part of <a href="../">khpdf</a>. Code: <a href="https://github.com/MoriartyPuth/khpdf">GitHub</a> · Package: <a href="https://pypi.org/project/khmerpdf/">PyPI</a> · More examples: <a href="../docs/problems/">Problems khpdf fixes</a></p>
+<nav id="pager" aria-label="Previous and next page"></nav>
+</main>
+</div>
+<script src="../assets/site.js"></script>
+</body>
+</html>

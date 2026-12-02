@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Problems khpdf fixes · khpdf</title>
+<meta name="description" content="What goes wrong when extracting Khmer from PDFs, with real examples.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23b3192d'/><text x='16' y='23' font-size='18' text-anchor='middle' fill='white' font-family='sans-serif'>ក</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+Khmer:wght@400;600&family=Noto+Serif+Khmer:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css">
+</head>
+<body data-root="../../" data-page="docs/problems/">
+<div class="layout">
+<aside class="sidebar" id="sidebar" aria-label="Docs pages"></aside>
+<main class="prose">
+<h1>Problems khpdf fixes</h1>
+<p class="lead">Every Khmer PDF problem khpdf handles, each found in a real document and covered by a test.</p>
+
+<p>"pdftotext" below is Poppler's standard text extractor, a fair stand-in for what most tools and copy-paste give you.</p>
+<p>Two of these problems are told in depth, with interactive figures, in the <a href="../../case-studies/">case studies</a>: <a href="../../case-studies/trust-the-font/">Trust the font, not the label</a> (wrong labels and stripped fonts) and <a href="../../case-studies/different-every-run/">Same PDF, different text every run</a> (a file saved several times).</p>
+<h2 id="word">Wrong labels from Word</h2>
+<p>A PDF carries a map from glyphs to letters, <code>/ToUnicode</code>. For Khmer, Word fills it in badly: each glyph gets one label, and a glyph shared by many words is often labelled wrongly, in a different way in each file. Here the pre-base <span class="kh">្រ</span> glyph, used in hundreds of words, is labelled <span class="kh">ត្រ</span>. khpdf ignores those labels when the embedded font itself says what the glyph is. <i>World Bank, 2016.</i></p>
+<div class="ba"><div><small>pdftotext</small><span class="was kh">ការររៀបចំត្រកបខ័ណឌត្ររប់ត្ររង</span></div><div><small>khpdf</small><span class="kh">ការរៀបចំក្របខ័ណ្ឌគ្រប់គ្រង</span></div></div>
+<p><a href="../../case-studies/trust-the-font/">Case study: Trust the font, not the label →</a></p>
+<h2 id="stripped">Stripped fonts</h2>
+<p>PDFs embed only the parts of a font they use, and the tables that name glyphs are often thrown away. khpdf works around it two ways: Khmer OS fonts all share one glyph layout, which khpdf carries with it; and the coeng sign <span class="kh">្</span> and the vowel <span class="kh">ា</span> are recognised from their role in the font's combining rules. <i>ADB 2023 and 2014.</i></p>
+<div class="ba"><div><small>pdftotext</small><span class="was kh">ការបង្កើតមជ្ឈដ្ឋានអំងោយផលសម្រាប់ងសដ្ាកិច្ចឌីជ្ីថល</span></div><div><small>khpdf</small><span class="kh">ការបង្កើតមជ្ឈដ្ឋានអំណោយផលសម្រាប់សេដ្ឋកិច្ចឌីជីថល</span></div></div>
+<div class="ba"><div><small>pdftotext</small><span class="was kh">ប្រពេសពនេះ អាតទញប្រពោជន៍េីសហគម្ន៍ពសដ្ាកិតចអាស៊ាន</span></div><div><small>khpdf</small><span class="kh">ប្រទេសនេះ អាចទាញប្រយោជន៍ពីសហគមន៍សេដ្ឋកិច្ចអាស៊ាន</span></div></div>
+<h2 id="order">Visual order and detached marks</h2>
+<p>PDFs store glyphs in the order they are drawn. In Khmer, <span class="kh">េ ែ ៃ</span> and <span class="kh">្រ</span> are drawn before the consonant they belong to, and some vowels are drawn as two pieces. Small marks such as <span class="kh">ិ</span> or <span class="kh">ុ</span> are separate fragments placed over or under the previous letter. khpdf keeps marks with their syllable and moves everything into Unicode order. <i>World Bank, 2016.</i></p>
+<div class="ba"><div><small>pdftotext</small><span class="was kh">ការវាគតម្រៃបរ ិសាាន និងសងគរដំបូង</span></div><div><small>khpdf</small><span class="kh">ការវាយតម្លៃបរិស្ថាន និងសង្គមដំបូង</span></div></div>
+<h2 id="indesign">InDesign placeholders</h2>
+<p>InDesign draws a letter pair such as <span class="kh">ភា</span> as one glyph and adds an invisible placeholder labelled with the absorbed vowel, so every <span class="kh">ា</span> comes out twice. khpdf drops placeholders that repeat a vowel the syllable already has. <i>UNDP, 2024.</i></p>
+<div class="ba"><div><small>pdftotext</small><span class="was kh">កាារអភិិវឌ្ឍឍមនុុស្សស គឺឺកាារផ្តោ�ោ�តលើ�ើមនុុស្សស</span></div><div><small>khpdf</small><span class="kh">ការអភិវឌ្ឍមនុស្ស គឺការផ្តោតលើមនុស្ស</span></div></div>
+<h2 id="limon">Limon legacy fonts</h2>
+<p>Before Unicode, Khmer was typed with Latin letters in fonts like Limon that draw them as Khmer. The text is literally <code>esckþIEføgGMNrKuN</code>. khpdf decodes it, including when PDF producers split one word across several font copies, mark it with the Mac character set, or label a glyph with a look-alike character. <i>ILO manual; LICADHO, 2004.</i></p>
+<div class="ba"><div><small>pdftotext</small><span class="was ">esckþIEføgGMNrKuN</span></div><div><small>khpdf</small><span class="kh">សេចក្តីថ្លែងអំណរគុណ</span></div></div>
+<h2 id="misencoded">Strings in the wrong format</h2>
+<p>Some files write text in the wrong byte width: plain ASCII inside a two-byte font (table-of-contents dots and page numbers) or two-byte glyph numbers inside a one-byte font (footnotes). Viewers show garbage; khpdf recognises both patterns and decodes them correctly. <i>World Bank, 2016.</i></p>
+<div class="ba"><div><small>pdftotext</small><span class="was kh">ឆ្ន ំណំេោនទឹក ំនន់ខពស់</span></div><div><small>khpdf</small><span class="kh">ឆ្នាំដែលមានទឹកជំនន់ខ្ពស់</span></div></div>
+<h2 id="sideways">Sideways pages</h2>
+<p>Landscape diagrams are often stored as portrait pages with the text running vertically. Read naively, each line falls apart into one-letter fragments. khpdf checks which way most of the text runs and turns the page so it reads left to right. <i>ADB 2011 and 2012.</i></p>
+<div class="ba"><div><small>naive reading</small><span class="was kh">| ្ស | ិង | ិវឌ | ាយ |</span></div><div><small>khpdf</small><span class="kh">ក្របខ័ណ្ឌយុទ្ធសាស្ត្រកម្មវិធីប្រចាំប្រទេស</span></div></div>
+<h2 id="overprint">Text drawn twice</h2>
+<p>Outline, shadow and fake-bold effects draw the same text twice, slightly offset. khpdf keeps one copy. <i>ADB, 2012.</i></p>
+<div class="ba"><div><small>naive reading</small><span class="was kh">២០១២ ធនាគារអភិវឌ្ឍន៍អាស៊ី២០១២ ធនាគារអភិវឌ្ឍន៍អាស៊ី</span></div><div><small>khpdf</small><span class="kh">២០១២ ធនាគារអភិវឌ្ឍន៍អាស៊ី</span></div></div>
+<h2 id="tables">Tables</h2>
+<p>A table row is sometimes drawn as one string with stretched spaces between the columns, and headers are often centred while the data is left-aligned. khpdf splits rows at wide gaps and matches columns by how much they overlap. <i>LICADHO, 2004.</i></p>
+<div class="ba"><div><small>naive reading</small><span class="was kh">| PJ | ០ ០ ១ ១ |  |  |  |</span></div><div><small>khpdf</small><span class="kh">| PJ | ០ | ០ | ១ | ១ |</span></div></div>
+
+<nav id="pager" aria-label="Previous and next page"></nav>
+</main>
+</div>
+<script src="../../assets/site.js"></script>
+</body>
+</html>

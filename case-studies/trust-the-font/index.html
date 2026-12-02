@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trust the font, not the label · khpdf</title>
+<meta name="description" content="Case study: Word's PDFs label Khmer glyphs wrongly. How khpdf recovers the real letters from the embedded font: its character map, its shaping rules, the shared Khmer OS glyph layout and the roles glyphs play.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23b3192d'/><text x='16' y='23' font-size='18' text-anchor='middle' fill='white' font-family='sans-serif'>ក</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+Khmer:wght@400;600&family=Noto+Serif+Khmer:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css">
+<link rel="stylesheet" href="../cs.css">
+<style>
+/* line explorer */
+.linewrap{overflow-x:auto;margin:0 -4px;padding:0 4px}
+.linesvg{display:block;width:100%;min-width:560px;height:auto}
+.linesvg .g path{fill:var(--ink);transition:fill .15s}
+.linesvg .g.lie path{fill:var(--src-label)}
+.linesvg .g.sel path{fill:var(--accent)}
+.linesvg .mode-font .g.lie path{fill:var(--ink)}
+.linesvg .mode-font .g.sel path,.linesvg .g.sel path{fill:var(--accent)}
+.linesvg .hit{fill:transparent;cursor:pointer}
+.linesvg .selbox{fill:var(--accent-soft);stroke:var(--accent);stroke-width:14}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin:14px 0 0}
+.chip{border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:3px 6px 4px;min-width:42px;text-align:center;cursor:pointer;font:inherit;color:var(--ink)}
+.chip small{display:block;font:11px var(--mono);color:var(--faint)}
+.chip .t{display:block;font:17px/1.6 var(--khmer)}
+.chip.lie{border-color:color-mix(in srgb,var(--src-label) 55%,var(--line))}
+.chip.lie .t{color:var(--src-label)}
+.chip[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.out{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:16px 0 0;align-items:baseline}
+.out small{font:12px var(--mono);color:var(--muted);white-space:nowrap}
+.out .kh{font-size:19px;word-break:break-word}
+.out .bad{color:var(--src-label)}
+.detail{margin:16px 0 0;border-top:1px solid var(--line);padding-top:14px;min-height:150px}
+.detail h4{margin:0 0 10px;font:600 15px var(--sans)}
+.detail h4 code{font-size:13px}
+.drow{display:grid;grid-template-columns:150px 1fr;gap:4px 14px;padding:7px 0;border-bottom:1px dashed var(--line);font-size:14.5px}
+.drow:last-child{border-bottom:0}
+.drow>span:first-child{color:var(--muted);font-size:13px}
+.drow .big{font:21px/1.4 var(--khmer)}
+.drow .kh{font-size:17px}
+.drow .mini{height:44px;width:auto;max-width:120px;display:block}
+.drow .mini path{fill:var(--ink)}
+.tagx{display:inline-block;font:600 11.5px var(--mono);padding:1px 7px;border-radius:4px;margin-left:8px;vertical-align:3px;background:color-mix(in srgb,var(--c) 15%,transparent);color:var(--c)}
+/* four labels */
+.labels4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.lab{border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:10px;text-align:center;min-width:0}
+.lab svg{width:100%;height:96px;display:block}
+.lab svg path{fill:var(--ink)}
+.lab .lb{font:26px/1.5 var(--khmer);color:var(--src-label)}
+.lab small{display:block;font-size:12.5px;color:var(--muted);line-height:1.35}
+.lab small b{color:var(--ink);font-weight:600}
+/* twins */
+.twins{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.twin{border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:8px 10px 10px;min-width:0}
+.twin .pair{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.twin svg{width:100%;height:70px;display:block}
+.twin svg path{fill:var(--ink)}
+.twin .pair div{text-align:center;font:11px var(--mono);color:var(--faint)}
+.twin p{margin:6px 0 0;font-size:12.5px;color:var(--muted);text-align:center}
+.twin p b{color:var(--good)}
+/* agreement meters */
+.meters{display:flex;flex-direction:column;gap:12px}
+.meter{display:grid;grid-template-columns:minmax(0,210px) 1fr 92px;gap:12px;align-items:center;font-size:14px}
+.meter .bar{position:relative;height:14px;border-radius:7px;background:var(--surface-2)}
+.meter .bar i{position:absolute;inset:0 auto 0 0;border-radius:7px;background:var(--good)}
+.meter.no .bar i{background:var(--faint)}
+.meter .bar::after{content:"";position:absolute;left:80%;top:-5px;bottom:-5px;border-left:2px dashed var(--ink)}
+.meter b{font:500 13px var(--mono);text-align:right}
+.meter small{display:block;color:var(--muted);font-size:12.5px}
+/* pipeline */
+.pipe{--src-name:#c0582b;--src-sib:#5f6b7a}
+:root[data-theme="dark"] .pipe{--src-name:#f09a6c;--src-sib:#a3adbb}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .pipe{--src-name:#f09a6c;--src-sib:#a3adbb}}
+.pex{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 16px}
+.pex button{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);padding:4px 10px 4px 6px;cursor:pointer;font:13px var(--sans);text-align:left}
+.pex button svg{width:28px;height:28px;flex:none}
+.pex button svg path{fill:var(--ink)}
+.pex button small{display:block;color:var(--muted);font-size:11.5px}
+.pex button[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.pbody{display:grid;grid-template-columns:220px minmax(0,1fr);gap:18px;align-items:start}
+.pcard{border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:12px;position:sticky;top:calc(var(--header) + 12px)}
+.pcard svg{display:block;width:100%;height:120px}
+.pcard svg path{fill:var(--ink)}
+.pcard .noshape{height:120px;display:grid;place-items:center;color:var(--faint);font-size:13px;text-align:center}
+.pcard dl{margin:10px 0 0;display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:13px}
+.pcard dt{color:var(--muted)}
+.pcard dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.pcard .kh{font-size:17px;line-height:1.5}
+.pcard .lbl{color:var(--src-label)}
+.stages{list-style:none;padding:0!important;margin:0;position:relative}
+.stages::before{content:"";position:absolute;left:15px;top:16px;bottom:16px;border-left:2px solid var(--line)}
+.stages .flow{position:absolute;left:15px;top:16px;width:2px;background:var(--accent);height:0;transition:height .45s ease}
+.st{position:relative;padding:6px 0 6px 44px;margin:0;min-height:40px;transition:opacity .3s}
+.st .dot{position:absolute;left:4px;top:7px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font:600 11.5px var(--mono);background:var(--surface);border:2px solid var(--line);color:var(--muted);transition:background .3s,border-color .3s,color .3s}
+.st b{display:block;font-size:14.5px}
+.st b em{font:500 11px var(--mono);font-style:normal;color:var(--faint);margin-left:6px}
+.st>span{display:block;font-size:13.5px;color:var(--muted)}
+.st .kh{font-size:16px}
+.st.no .dot{border-color:var(--faint)}
+.st.help .dot{border-color:var(--warn);color:var(--warn);background:color-mix(in srgb,var(--warn) 14%,var(--surface))}
+.st.help>span{color:var(--ink)}
+.st.yes .dot{border-color:var(--good);background:var(--good);color:var(--surface)}
+.st.yes{background:color-mix(in srgb,var(--good) 8%,transparent);border-radius:8px}
+.st.yes>span{color:var(--ink)}
+.st.skip{opacity:.38}
+.st.pending{opacity:.15}
+.st.final{margin-top:6px}
+.st.final .dot{border-radius:6px;border-color:var(--accent);color:var(--accent)}
+.st.final .res{font:22px/1.5 var(--khmer);color:var(--ink)}
+@media (max-width:640px){
+  .pbody{grid-template-columns:1fr}
+  .pcard{position:static;display:grid;grid-template-columns:96px 1fr;gap:10px;align-items:center}
+  .pcard svg,.pcard .noshape{height:90px}
+  .pcard dl{margin:0}
+}
+/* inference */
+.ligs{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.lig{border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:8px;text-align:center;min-width:0}
+.lig svg{width:100%;height:74px;display:block}
+.lig svg path{fill:var(--ink)}
+.lig .f{font:13px var(--mono);color:var(--muted)}
+.lig .f .kh{font-size:16px;color:var(--ink)}
+.lig .f em{font-style:normal;color:var(--src-infer);font-weight:600}
+@media (max-width:760px){
+  .labels4{grid-template-columns:repeat(2,1fr)}
+  .twins,.ligs{grid-template-columns:repeat(2,1fr)}
+  .meter{grid-template-columns:1fr auto}
+  .meter b{white-space:nowrap}
+  .meter .bar{grid-column:1/-1;grid-row:2}
+}
+@media (max-width:520px){
+  .drow{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body data-root="../../" data-page="case-studies/trust-the-font/">
+<div class="layout">
+<aside class="sidebar" id="sidebar" aria-label="Docs pages"></aside>
+<main class="cs">
+
+<header class="hero">
+  <div class="eyebrow">Case study 1</div>
+  <h1>Trust the font, not the label</h1>
+  <p class="lede">A Word PDF looks perfect on screen, but copying its Khmer gives you the wrong letters. The file draws every letter correctly and then labels many of them wrongly. khpdf ignores the labels and asks the font that draws them.</p>
+  <div class="facts" id="facts">
+    <div class="fact"><b>41%</b><span>of Khmer letters drawn in a 54-page World Bank report carry a label that disagrees with the font</span></div>
+    <div class="fact"><b>4 labels</b><span>for the same glyph, <span class="kh">្រ</span>, in four Khmer OS fonts, all of them wrong</span></div>
+    <div class="fact"><b>46 of 46</b><span>glyph shapes identical in two Khmer OS Muol Light copies from different reports, seven years apart</span></div>
+  </div>
+</header>
+
+<section id="puzzle">
+  <div class="eyebrow">The puzzle</div>
+  <h2>The page is right, the copied text is not</h2>
+  <p>Here is the heading on the first page of a 2016 World Bank report written in Khmer. Open the PDF and it reads <span class="kh">ការរៀបចំក្របខ័ណ្ឌគ្រប់គ្រង</span> ("preparing the management framework"). Copy it, or run Poppler's <code>pdftotext</code> (the extractor most tools are built on), and you get this:</p>
+  <div class="ba"><div><small>pdftotext</small><span class="was kh">ការររៀបចំត្រកបខ័ណឌត្ររប់ត្ររង</span></div><div><small>khpdf</small><span class="kh">ការរៀបចំក្របខ័ណ្ឌគ្រប់គ្រង</span></div></div>
+  <div class="plain"><b>In plain words:</b> a PDF doesn't store letters. It stores numbered shapes, called glyphs, and draws them from the font it carries inside. For copying and searching it keeps a separate list that says which letter each glyph stands for. Viewers use the font to draw, so the page looks right. Copying uses the list, and in Word's Khmer PDFs that list is often wrong.</div>
+  <p>The list is the PDF's <code>/ToUnicode</code> map. Khmer makes it hard to write: one glyph can be half a letter (the left part of <span class="kh">ៀ</span>), a letter plus a mark (<span class="kh">កា</span>), or a subscript form (<span class="kh">្ឌ</span>), and the same glyph is reused in hundreds of words. Word writes one label per glyph, and for Khmer many of those labels are wrong.</p>
+</section>
+
+<section id="try">
+  <div class="eyebrow">Try it</div>
+  <h2>Look at each glyph</h2>
+  <p class="sub">These are the 22 glyphs that draw the heading, with their real shapes and positions taken from the PDF's embedded Khmer OS Muol Light font. Pick a glyph to see what the PDF's label says, what the font says, and which one khpdf uses.</p>
+  <div class="viz">
+    <div class="controls">
+      <div class="seg" role="group" aria-label="What to read">
+        <button type="button" data-mode="label" aria-pressed="true">Read the labels</button>
+        <button type="button" data-mode="font" aria-pressed="false">Read the font (khpdf)</button>
+      </div>
+    </div>
+    <div class="linewrap"><svg class="linesvg" id="line" role="img" aria-label="The heading's 22 glyphs drawn from the embedded font"></svg></div>
+    <div class="chips" id="chips" role="group" aria-label="Glyphs in drawing order"></div>
+    <div class="out" id="out" aria-live="polite"></div>
+    <div class="detail" id="detail" aria-live="polite"></div>
+    <div class="legend">
+      <span style="--c:var(--src-label)"><i></i>label disagrees with the font</span>
+      <span style="--c:var(--src-cmap)"><i></i>font's character map</span>
+      <span style="--c:var(--src-block)"><i></i>Khmer OS block order</span>
+      <span style="--c:var(--src-gsub)"><i></i>font's shaping rules, run backwards</span>
+    </div>
+    <p class="cap">Glyphs are in drawing order, which is not reading order: <span class="kh">េ</span> and <span class="kh">្រ</span> are drawn before the consonant they belong to, and khpdf moves them afterwards. Data: <code>samples/wb-khmer.pdf</code> page 1, from khpdf's per-glyph decisions and the embedded font read with fontTools.</p>
+  </div>
+  <p id="tally"></p>
+</section>
+
+<section id="labels">
+  <div class="eyebrow">One glyph, four labels</div>
+  <h2>The label isn't a property of the glyph</h2>
+  <p>If the labels were wrong in a consistent way, a lookup table could fix them. They aren't. Khmer OS fonts give every glyph a fixed number, so glyph 409 is the pre-base <span class="kh">្រ</span> in all of them. Here is what the labels say glyph 409 is in four fonts, from two reports.</p>
+  <div class="viz">
+    <div class="controls">
+      <div class="seg" role="group" aria-label="Which glyph">
+        <button type="button" data-g="409" aria-pressed="true">Glyph 409, drawn <span class="kh">្រ</span></button>
+        <button type="button" data-g="627" aria-pressed="false">Glyph 627, drawn <span class="kh">េ</span></button>
+      </div>
+    </div>
+    <div class="labels4" id="labels4"></div>
+    <p class="cap">Shapes from each embedded font. "Draws" is how many times the glyph is drawn in the whole document. The red letter is that PDF's <code>/ToUnicode</code> label for the glyph.</p>
+  </div>
+  <p>Four fonts, four different labels, none of them <span class="kh">្រ</span>. Over the whole 54-page World Bank report, <b>34,277 of the 83,821 Khmer glyphs drawn</b> have a label that differs from what the font says. Some differences cancel out across a word (a vowel credited to the neighbouring glyph), but many change the text, as the heading shows. The font, on the other hand, can't be wrong about its own glyphs: it is what draws them.</p>
+</section>
+
+<section id="pipeline">
+  <div class="eyebrow">How khpdf asks the font</div>
+  <h2>The pipeline: eight questions, font first</h2>
+  <div class="plain"><b>In plain words:</b> for every glyph, khpdf asks eight questions, from direct evidence to careful inference. Six ask the embedded font alone. One combines the font's rules with the PDF's labels, but only where several labels agree. The first answer that names a Khmer letter is used. Only if none does khpdf fall back to the glyph's own label.</div>
+  <p class="sub">Pick a real glyph from the sample PDFs and watch where it gets its answer.</p>
+  <div class="viz pipe">
+    <div class="pex" id="pex" role="group" aria-label="Example glyphs"></div>
+    <div class="pbody">
+      <div class="pcard" id="pcard"></div>
+      <ol class="stages" id="stages"></ol>
+    </div>
+    <div class="legend">
+      <span style="--c:var(--good)"><i></i>answers</span>
+      <span style="--c:var(--warn)"><i></i>supplies a missing piece</span>
+      <span style="--c:var(--faint)"><i></i>no answer</span>
+    </div>
+    <p class="cap">Every example is a real glyph drawn in <code>samples/</code>, with khpdf's actual decision. The order is the order in the code. Step 7 names a glyph the font lost by checking that the labels of several shapes built from it agree; a single label is never trusted. Step 8 is for a font embedded more than once, where one copy lost its tables. It was added for a copy in the ADB 2014 brief that turned out to be a khpdf bug: after a fake-bold letter drawn inside <code>q … Q</code>, khpdf kept using that letter's font instead of switching back. With that fixed, none of the sample PDFs needs step 8.</p>
+  </div>
+  <details class="tech">
+    <summary>Technical detail: the decision in code</summary>
+    <div class="in">
+      <p>From <code>src/pdf/font.rs</code>. <code>font_derived</code> is what steps 1 to 8 found for the glyph. A font answer that contains Khmer wins over the PDF's label; a label that looks broken never wins.</p>
+      <div class="code"><div class="bar"><span>src/pdf/font.rs</span><button class="copy" type="button">Copy</button></div><pre data-lang="rust">// When the embedded font itself identifies a Khmer glyph, trust the font.
+if let Some((recovered, method)) = font_derived {
+    if recovered.chars().any(is_khmer_char) {
+        return (recovered.clone(), *method);
+    }
+}
+
+if let Some(mapped) = self.to_unicode.get(&code) {
+    if !is_suspicious_to_unicode(mapped) {
+        return (mapped.clone(), RecoveryMethod::ToUnicode);
+    }
+}</pre></div>
+      <p>The steps live in <code>src/pdf/embedded.rs</code> (cmap, block order, glyph names), <code>src/pdf/gsub.rs</code> (role inference, then reverse GSUB), <code>src/pdf/khmer_os_glyphs.rs</code> with <code>khmer_os_template_applies</code> in <code>src/pdf/font_dict.rs</code> (shared layout), <code>infer_from_ligature_labels</code> in <code>src/pdf/gsub.rs</code> (agreeing labels) and <code>src/pdf/resources.rs</code> (siblings). JSON output lists which ones each text span used, in <code>recovery_methods</code>.</p>
+    </div>
+  </details>
+</section>
+
+<section id="template">
+  <div class="eyebrow">When the font has no tables</div>
+  <h2>Borrowing the numbering from another Khmer OS font</h2>
+  <p>A 2023 Asian Development Bank report, also made in Word, embeds Khmer OS Muol Light with nothing left to read: no character map, no shaping rules, no glyph names. Only the shapes and the PDF's labels survive. Its heading came out of <code>pdftotext</code> as <span class="kh">ការបង្កើតមជ្ឈដ្ឋានអំងោយផលសម្រាប់ងសដ្ាកិច្ចឌីជ្ីថល</span>.</p>
+  <p>But glyph shapes are enough to prove the numbering is shared. Every glyph shape present in both this font and the Muol Light in the World Bank report from seven years earlier is <b>identical, at the same number</b>: 46 of 46.</p>
+  <div class="viz">
+    <div class="twins" id="twins"></div>
+    <p class="cap">Left: ADB 2023 (no map, no rules, no names). Right: World Bank 2016. Both drawn from the PDFs' embedded fonts; "identical" means every outline point matches.</p>
+  </div>
+  <p>So khpdf carries the Khmer OS numbering for 283 glyphs, built from complete copies of Khmer OS Siemreap and Muol Light. It is applied only to fonts named Khmer OS, and only when at least <b>80%</b> of the PDF's own single-letter labels agree with it. That check keeps it away from a font that merely has the name.</p>
+  <div class="viz">
+    <div class="meters" id="meters"></div>
+    <p class="cap">Share of each font's single-letter <code>/ToUnicode</code> labels that match the Khmer OS layout; dashed line at 80%. The World Bank font doesn't pass, and doesn't need to: it still has its own map and rules.</p>
+  </div>
+  <div class="ba"><div><small>pdftotext</small><span class="was kh">ការបង្កើតមជ្ឈដ្ឋានអំងោយផលសម្រាប់ងសដ្ាកិច្ចឌីជ្ីថល</span></div><div><small>khpdf</small><span class="kh">ការបង្កើតមជ្ឈដ្ឋានអំណោយផលសម្រាប់សេដ្ឋកិច្ចឌីជីថល</span></div></div>
+</section>
+
+<section id="inference">
+  <div class="eyebrow">When even the alphabet is incomplete</div>
+  <h2>Finding <span class="kh">្</span> and <span class="kh">ា</span> from the jobs they do</h2>
+  <p>A 2014 ADB brief uses Khmer MEF1, which isn't a Khmer OS font, so there is no shared layout to borrow. Its subsets kept a character map, but without the coeng sign <span class="kh">្</span> and the vowel <span class="kh">ា</span>: neither is ever drawn on its own, so the subsetter dropped them. Without them, none of the subscript or <span class="kh">ា</span> combinations can be read from the shaping rules.</p>
+  <div class="plain"><b>In plain words:</b> imagine a glyph with no picture and no name, which appears in 31 rules of the form "this glyph + a consonant → a new shape". Only one Khmer sign builds subscripts from consonants: the coeng <span class="kh">្</span>. Likewise, the unknown glyph that follows a consonant in 31 rules "consonant + this glyph → a wider shape" is <span class="kh">ា</span>.</div>
+  <div class="viz">
+    <div class="ligs" id="ligs"></div>
+    <p class="cap">Shapes built by the font's rules from glyph 569 (identified as <span class="kh">្</span>) and glyph 482 (identified as <span class="kh">ា</span>). Neither 569 nor 482 has a shape of its own. Font: Khmer MEF1 embedded in <code>samples/adb-cds-nr-2014.pdf</code>.</p>
+  </div>
+  <p>With both signs known, reverse shaping fills in every subscript and every <span class="kh">ា</span> pair, and the text comes back:</p>
+  <div class="ba"><div><small>pdftotext</small><span class="was kh">ប្រពេសពនេះ អាតទញប្រពោជន៍</span></div><div><small>khpdf</small><span class="kh">ប្រទេសនេះ អាចទាញប្រយោជន៍</span></div></div>
+  <details class="tech">
+    <summary>Technical detail: the rule, and a tie</summary>
+    <div class="in">
+      <p><code>infer_coeng_glyph</code> in <code>src/pdf/gsub.rs</code> counts, over two-glyph ligatures, unmapped glyphs that come first before a known consonant (coeng candidates) and unmapped glyphs that come second after one (<span class="kh">ា</span> candidates). The top candidate is accepted if it appears in at least five ligatures and the font doesn't already have that sign.</p>
+      <p>In this font glyph 569 leads with 31. For <span class="kh">ា</span> three glyphs tie at 31: 482, 522 and 524. Two of them, 482 and 522, build exactly the same shapes with every consonant, as <span class="kh">ា</span> and an alternate form would. On a tie khpdf takes the lowest glyph number, 482. That rule is simple rather than clever; the output above is how we checked it.</p>
+    </div>
+  </details>
+</section>
+
+<section id="takeaways">
+  <div class="eyebrow">Takeaways</div>
+  <h2>What this changes</h2>
+  <ul>
+    <li><b>A PDF's text layer is a claim, the font is evidence.</b> When they disagree for Khmer, the font wins, because it is what readers actually see.</li>
+    <li><b>Wrong labels aren't consistent.</b> The same glyph gets a different wrong label in every font we looked at, so no correction table could work. Each font has to be read.</li>
+    <li><b>Inference needs a check.</b> The shared layout is used only when the PDF's own labels mostly agree with it; role inference needs at least five matching rules.</li>
+  </ul>
+  <p class="small muted">The examples are on the <a href="../../docs/problems/#word">Problems</a> page too. The shared layout comes from the Khmer OS fonts by the Khmer Software Initiative. Numbers on this page come from khpdf's own per-glyph decisions on the sample PDFs, checked against the embedded fonts with fontTools and pypdf.</p>
+</section>
+
+<nav id="pager" aria-label="Previous and next page"></nav>
+</main>
+</div>
+<script src="../../assets/site.js"></script>
+<script>
+const DATA = {"line":{"upem":2048,"ascent":2500,"descent":-1200,"glyphs":[{"code":435,"gid":435,"label":"កា","font":"កា","method":"GsubReverse","text":"កា","how":{"kind":"gsub","feat":"clig","parts":[[562,"ក","cmap"],[616,"ា","block"]]},"x":0,"adv":1294.0,"d":"M1550 450V567Q1491 512 1468.5 493.0Q1446 474 1466.5 440.0Q1487 406 1518.5 406.0Q1550 406 1550 450ZM2400 450V567Q2341 512 2318.5 493.0Q2296 474 2316.5 440.0Q2337 406 2368.5 406.0Q2400 406 2400 450ZM2500 1150V200Q2500 140 2440 70Q2380 0 2300 0Q2139 0 2020 154Q1900 307 1900 420Q1900 491 2150 560Q2400 629 2400 793Q2400 964 2058.0 1102.0Q1716 1240 1607 1240Q1497 1240 1353.0 1177.0Q1209 1114 1117 1114Q1022 1114 811.5 1183.0Q601 1252 544 1252Q485 1252 348 1197Q477 1193 571 1102L409 1007Q294 1069 150 1054V1260Q614 1500 786 1500Q915 1500 1118.0 1410.0Q1321 1320 1370.0 1320.0Q1419 1320 1579 1410Q1738 1500 1832 1500Q1954 1500 2227.0 1377.5Q2500 1255 2500 1150ZM434 1000Q525 1000 597 971Q667 943 707 891Q944 1100 1096 1100Q1282 1100 1650 980V140Q1530 0 1450 0Q1289 0 1170 154Q1050 307 1050 450Q1258 470 1517 633Q1206 750 1056 750Q894 750 750 677V200Q750 0 450 0Q150 0 150 300V450Q244 400 359 400Q473 400 562 458Q636 506 648 604Q626 590 600 580Q528 550 450 550Q150 550 150 775Q150 1000 434 1000Z"},{"code":588,"gid":588,"label":"រ","font":"រ","method":"FontCmap","text":"រ","how":{"kind":"cmap","cp":"U+179A"},"x":1294,"adv":439.0,"d":"M650 450V567Q591 512 568.5 493.0Q546 474 566.5 440.0Q587 406 618.5 406.0Q650 406 650 450ZM750 140Q630 0 550 0Q389 0 270 154Q150 307 150 450Q358 470 617 633H622Q594 659 538 683Q425 730 150 650V1224Q150 1300 279.0 1400.0Q408 1500 444 1500Q480 1500 593.5 1432.0Q707 1364 800 1364Q719 1091 634.5 1090.5Q550 1090 479.0 1125.0Q408 1160 344.5 1140.0Q281 1120 251 1000Q425 1055 563.0 1003.0Q701 951 750 850Z"},{"code":627,"gid":627,"label":"រ","font":"េ","method":"FontCmap","text":"េ","how":{"kind":"cmap","cp":"U+17C1"},"x":1733,"adv":439.0,"d":"M750 488Q750 0 481 0Q201 0 150 500V1170Q150 1270 244.5 1385.0Q339 1500 458 1500Q517 1500 613.5 1425.0Q710 1350 800 1350Q780 1248 725.0 1179.0Q670 1110 595 1105Q520 1100 469.0 1140.0Q418 1180 369 1180Q320 1179 285.0 1119.5Q250 1060 250 980V688Q250 576 300 469Q350 362 500 377Q650 392 650 511Q650 551 623.0 574.5Q596 598 569.5 567.5Q543 537 467 537Q325 537 325 715Q325 953 527 953Q578 953 636.0 916.0Q694 879 722.0 799.0Q750 719 750 488Z"},{"code":588,"gid":588,"label":"រ","font":"រ","method":"FontCmap","text":"រ","how":{"kind":"cmap","cp":"U+179A"},"x":2176,"adv":439.0,"d":"M650 450V567Q591 512 568.5 493.0Q546 474 566.5 440.0Q587 406 618.5 406.0Q650 406 650 450ZM750 140Q630 0 550 0Q389 0 270 154Q150 307 150 450Q358 470 617 633H622Q594 659 538 683Q425 730 150 650V1224Q150 1300 279.0 1400.0Q408 1500 444 1500Q480 1500 593.5 1432.0Q707 1364 800 1364Q719 1091 634.5 1090.5Q550 1090 479.0 1125.0Q408 1160 344.5 1140.0Q281 1120 251 1000Q425 1055 563.0 1003.0Q701 951 750 850Z"},{"code":546,"gid":546,"label":"ៀ","font":"ៀ","method":"GsubReverse","text":"ៀ","how":{"kind":"gsub","feat":"pstf","parts":[[626,"ៀ","block"]]},"x":2615,"adv":220.0,"d":"M300 -400Q250 -550 100 -625Q-50 -700 -300 -700Q-600 -700 -750 -612Q-900 -525 -900 -350Q-900 -200 -825 -125Q-750 -50 -600 -50Q-475 -50 -412 -88Q-350 -125 -350 -200Q-350 -275 -394 -312Q-438 -350 -525 -350Q-600 -350 -650 -300Q-650 -250 -700 -250Q-750 -250 -750 -300Q-750 -375 -638 -412Q-525 -450 -300 -450Q-75 -450 38 -375Q150 -300 150 -150V1600Q150 1879 -316 1879Q-563 1879 -639 1709Q-757 1709 -813 1775Q-900 1840 -900 1902V2223Q-900 2349 -1000 2390Q-1000 2500 -810 2500Q-620 2500 -620 2254V1958Q-445 2140 -190 2140Q300 2140 300 1600Z"},{"code":582,"gid":582,"label":"ប","font":"ប","method":"FontCmap","text":"ប","how":{"kind":"cmap","cp":"U+1794"},"x":2835,"adv":879.0,"d":"M150 1224Q150 1300 294.0 1400.0Q438 1500 482 1500Q526 1500 639.5 1440.5Q753 1381 898 1364Q789 1101 694.5 1100.5Q600 1100 529 1135Q458 1170 379.5 1150.0Q301 1130 241 1000Q501 1060 655.5 993.0Q810 926 810 718Q810 570 610 440Q629 390 744.0 355.0Q859 320 1050 320Q1255 320 1377.5 380.0Q1500 440 1500 580Q1500 635 1377.5 682.5Q1255 730 980 650V1224Q980 1300 1109.0 1400.0Q1238 1500 1274 1500Q1310 1500 1433.5 1432.0Q1557 1364 1648 1364Q1569 1091 1484.5 1090.5Q1400 1090 1329.0 1125.0Q1258 1160 1184.5 1140.0Q1111 1120 1081 1000Q1336 1080 1493.0 965.0Q1650 850 1650 601Q1650 366 1450.0 183.0Q1250 0 910 0Q540 0 355.0 137.5Q170 275 150 500Q390 500 520.0 542.5Q650 585 650.0 652.5Q650 720 481.0 710.0Q312 700 150 650Z"},{"code":567,"gid":567,"label":"ច","font":"ច","method":"FontCmap","text":"ច","how":{"kind":"cmap","cp":"U+1785"},"x":3714,"adv":879.0,"d":"M256 1032Q513 1093 656 1013Q810 926 810 718Q810 570 610 440Q629 390 744.0 355.0Q859 320 1050 320Q1255 320 1377.5 408.5Q1500 497 1500 650Q1500 698 1491 737Q1483 717 1469 697Q1436 648 1375.5 621.5Q1315 595 1250 595Q1185 595 1124.5 621.5Q1064 648 1031.0 696.5Q998 745 998 797Q998 850 1032.0 899.0Q1066 948 1126.0 974.0Q1186 1000 1250 1000Q1650 1000 1650 650Q1650 366 1450.0 183.0Q1250 0 910 0Q540 0 355.0 137.5Q170 275 150 500Q390 500 520.0 552.5Q650 605 650.0 672.5Q650 740 481.0 730.0Q312 720 150 650V1260Q453 1500 539 1500Q625 1500 758 1410Q891 1320 937 1320Q983 1320 1088 1410Q1192 1500 1254 1500Q1316 1500 1451 1425Q1585 1350 1700 1350Q1595 1080 1472 1080Q1368 1080 1233.5 1140.0Q1099 1200 1060 1200Q1021 1200 926.0 1132.0Q831 1064 770 1064Q708 1064 610.0 1123.0Q512 1182 474 1182Q416 1182 349 1136Q300 1102 256 1032Z"},{"code":632,"gid":632,"label":"ំ","font":"ំ","method":"FontCmap","text":"ំ","how":{"kind":"cmap","cp":"U+17C6"},"x":4593,"adv":0.0,"d":"M-899 1809Q-859 1809 -839 1856Q-818 1904 -818 1998Q-818 2094 -839 2141Q-859 2189 -899 2189Q-940 2189 -960 2141Q-981 2094 -981 1998Q-981 1904 -960 1856Q-940 1809 -899 1809ZM-900 1700Q-1076 1700 -1163 1775Q-1250 1849 -1250 2000Q-1250 2149 -1163 2224Q-1076 2299 -900 2299Q-724 2299 -637 2224Q-550 2149 -550 2000Q-550 1849 -637 1775Q-724 1700 -900 1700Z"},{"code":409,"gid":409,"label":"ត្រ","font":"្រ","method":"GsubReverse","text":"្រ","how":{"kind":"gsub","feat":"pref","parts":[[644,"្","block"],[588,"រ","cmap"]]},"x":4593,"adv":415.0,"d":"M700 0Q700 -130 580 -187Q580 -293 721 -346Q862 -399 1045 -400Q1362 -399 1471 -307Q1580 -214 1600 -50Q1650 -50 1650 -150Q1650 -350 1450 -500Q1250 -650 945 -650Q560 -650 376 -527Q191 -404 150 -100Q550 -100 550 140V633Q544 659 488 683Q375 730 150 650V1224Q150 1300 254.0 1400.0Q358 1500 394 1500Q430 1500 543.5 1432.0Q657 1364 750 1364Q669 1091 584.5 1090.5Q500 1090 439.0 1125.0Q378 1160 329.5 1140.0Q281 1120 251 1000Q375 1055 513.0 1003.0Q651 951 700 850Z"},{"code":562,"gid":562,"label":"ក","font":"ក","method":"FontCmap","text":"ក","how":{"kind":"cmap","cp":"U+1780"},"x":5010,"adv":879.0,"d":"M1550 450V567Q1491 512 1468.5 493.0Q1446 474 1466.5 440.0Q1487 406 1518.5 406.0Q1550 406 1550 450ZM434 1000H450Q525 1000 597 971Q667 943 707 891Q944 1100 1096 1100Q1282 1100 1650 980V140Q1530 0 1450 0Q1289 0 1170 154Q1050 307 1050 450Q1258 470 1517 633Q1206 750 1056 750Q894 750 750 677V200Q750 0 450 0Q150 0 150 300V450Q244 400 359 400Q473 400 562 458Q636 506 648 604Q626 590 600 580Q528 550 450 550Q150 550 150 775Q150 973 383 997Q248 1069 150 1054V1260Q465 1500 554 1500Q642 1500 780 1410Q917 1320 964 1320Q1011 1320 1119 1410Q1227 1500 1291 1500Q1354 1500 1493 1425Q1632 1350 1750 1350Q1642 1100 1515 1100Q1408 1100 1270 1160Q1131 1220 1091 1220Q1050 1220 953 1137Q855 1054 792 1054Q728 1054 592 1143Q456 1232 417 1232Q377 1232 307 1194Q411 1186 507 1102Z"},{"code":582,"gid":582,"label":"ប","font":"ប","method":"FontCmap","text":"ប","how":{"kind":"cmap","cp":"U+1794"},"x":5895,"adv":879.0,"d":"M150 1224Q150 1300 294.0 1400.0Q438 1500 482 1500Q526 1500 639.5 1440.5Q753 1381 898 1364Q789 1101 694.5 1100.5Q600 1100 529 1135Q458 1170 379.5 1150.0Q301 1130 241 1000Q501 1060 655.5 993.0Q810 926 810 718Q810 570 610 440Q629 390 744.0 355.0Q859 320 1050 320Q1255 320 1377.5 380.0Q1500 440 1500 580Q1500 635 1377.5 682.5Q1255 730 980 650V1224Q980 1300 1109.0 1400.0Q1238 1500 1274 1500Q1310 1500 1433.5 1432.0Q1557 1364 1648 1364Q1569 1091 1484.5 1090.5Q1400 1090 1329.0 1125.0Q1258 1160 1184.5 1140.0Q1111 1120 1081 1000Q1336 1080 1493.0 965.0Q1650 850 1650 601Q1650 366 1450.0 183.0Q1250 0 910 0Q540 0 355.0 137.5Q170 275 150 500Q390 500 520.0 542.5Q650 585 650.0 652.5Q650 720 481.0 710.0Q312 700 150 650Z"},{"code":563,"gid":563,"label":"ខ","font":"ខ","method":"FontCmap","text":"ខ","how":{"kind":"cmap","cp":"U+1781"},"x":6774,"adv":879.0,"d":"M150 1040Q150 1500 900 1500Q1650 1500 1650 1009Q1650 765 1387.5 628.5Q1125 492 600 464Q660 300 1024 300Q1388 300 1650 658Q1650 0 900 0Q150 0 150 601Q586 603 918 680Q1250 757 1250 949Q1250 1200 800 1200Q350 1200 350 1020Q350 943 386 899V908Q386 957 422.5 1002.0Q459 1047 524.0 1071.5Q589 1096 658 1096Q726 1096 791.0 1071.5Q856 1047 893.0 1002.0Q930 957 930 908Q930 859 894.0 814.5Q858 770 793.5 745.0Q729 720 658 720Q150 720 150 1040Z"},{"code":642,"gid":642,"label":"័","font":"័","method":"FontCmap","text":"័","how":{"kind":"cmap","cp":"U+17D0"},"x":7653,"adv":0.0,"d":"M-800 1950Q-800 2075 -750 2138Q-700 2200 -600 2200Q-525 2200 -488 2170Q-450 2140 -450 2080Q-450 2015 -492 1982Q-535 1950 -620 1950Q-620 2000 -660.5 2000.0Q-701 2000 -701 1970Q-701 1935 -626 1918Q-550 1900 -400 1900Q-250 1900 -175 1932Q-100 1965 -100 2030Q-100 2090 -150 2130Q-200 2170 -250 2120Q-300 2135 -300 2190Q-300 2270 -268 2310Q-235 2350 -170 2350Q-100 2350 -50 2300Q0 2250 0 2150Q0 1900 -100 1775Q-200 1650 -400 1650Q-600 1650 -700 1725Q-800 1800 -800 1950Z"},{"code":576,"gid":576,"label":"ណ","font":"ណ","method":"FontCmap","text":"ណ","how":{"kind":"cmap","cp":"U+178E"},"x":7653,"adv":1553.0,"d":"M2930 450V567Q2871 512 2848.5 493.0Q2826 474 2846.5 440.0Q2867 406 2898.5 406.0Q2930 406 2930 450ZM425 1137Q341 1083 268 1021Q423 1060 536.5 993.0Q650 926 650 718Q650 600 516 496Q345 362 386.0 329.5Q427 297 465.0 363.5Q503 430 557 430Q700 430 700 270Q700 0 425 0Q150 0 150 280Q150 370 202 457Q254 543 450 616Q434 728 323.5 728.0Q213 728 150 670V1116Q220 1260 366.5 1380.0Q513 1500 772 1500Q981 1500 1200.0 1380.0Q1419 1260 1496 1021Q1495 935 1312 819Q1128 703 1128 577Q1193 425 1276.0 382.5Q1359 340 1452.0 340.0Q1545 340 1663 518Q1773 360 1869.0 360.0Q1965 360 2052.5 418.5Q2140 477 2140 580Q2140 635 2037.5 682.5Q1935 730 1660 650V1174Q1660 1250 1858.0 1375.0Q2056 1500 2276 1500Q2546 1500 2788.0 1387.0Q3030 1274 3030 1170V200Q3030 140 2970 70Q2910 0 2830 0Q2669 0 2550 154Q2430 307 2430 420Q2430 491 2680 560Q2930 629 2930 793Q2930 904 2651 1047Q2371 1190 2201 1190Q2060 1190 1937 1145Q1813 1100 1761 1000Q2016 1080 2153.0 965.0Q2290 850 2290 601Q2290 296 2140.0 148.0Q1990 0 1840 0Q1690 0 1536 167Q1345 0 1223 0Q1080 0 945.0 137.5Q810 275 790 500Q790 694 1148 917Q1067 1063 938.0 1126.5Q809 1190 669 1190Q508 1190 425 1137Z"},{"code":395,"gid":395,"label":"ឌ","font":"្ឌ","method":"GsubReverse","text":"្ឌ","how":{"kind":"gsub","feat":"blwf","parts":[[644,"្","block"],[574,"ឌ","block"]]},"x":8927,"adv":0.0,"d":"M-1460 -489Q-1417 -460 -1301.5 -453.5Q-1186 -447 -882.0 -369.0Q-578 -291 -578 -263Q-665 -233 -760 -233Q-865 -233 -976 -291Q-1134 -233 -1205 -233Q-1280 -233 -1290 -270V-290Q-1290 -309 -1259.5 -309.0Q-1229 -309 -1221 -301Q-1209 -287 -1246 -287Q-1247 -257 -1183 -257Q-1052 -257 -1052 -331Q-1052 -395 -1237 -395Q-1343 -395 -1401 -353Q-1460 -311 -1460 -244Q-1460 -137 -1195 -50Q-1014 -80 -904 -157Q-817 -72 -718 -50Q-619 -59 -483.5 -105.5Q-348 -152 -348 -200Q-348 -262 -413 -305Q-478 -349 -673 -409Q-867 -469 -1087 -512Q-1073 -534 -1028.5 -544.0Q-984 -554 -871 -554Q-777 -554 -643 -506Q-509 -458 -459 -374Q-348 -374 -348 -426V-619Q-349 -741 -478 -741Q-608 -741 -608 -654Q-460 -619 -459 -577V-532L-533 -579Q-719 -701 -1038 -701Q-1223 -701 -1341.5 -633.5Q-1460 -566 -1460 -489Z"},{"code":409,"gid":409,"label":"ត្រ","font":"្រ","method":"GsubReverse","text":"្រ","how":{"kind":"gsub","feat":"pref","parts":[[644,"្","block"],[588,"រ","cmap"]]},"x":9204,"adv":415.0,"d":"M700 0Q700 -130 580 -187Q580 -293 721 -346Q862 -399 1045 -400Q1362 -399 1471 -307Q1580 -214 1600 -50Q1650 -50 1650 -150Q1650 -350 1450 -500Q1250 -650 945 -650Q560 -650 376 -527Q191 -404 150 -100Q550 -100 550 140V633Q544 659 488 683Q375 730 150 650V1224Q150 1300 254.0 1400.0Q358 1500 394 1500Q430 1500 543.5 1432.0Q657 1364 750 1364Q669 1091 584.5 1090.5Q500 1090 439.0 1125.0Q378 1160 329.5 1140.0Q281 1120 251 1000Q375 1055 513.0 1003.0Q651 951 700 850Z"},{"code":564,"gid":564,"label":"រ","font":"គ","method":"FontCmap","text":"គ","how":{"kind":"cmap","cp":"U+1782"},"x":9619,"adv":879.0,"d":"M1550 450V567Q1491 512 1468.5 493.0Q1446 474 1466.5 440.0Q1487 406 1518.5 406.0Q1550 406 1550 450ZM845 1060Q1122 1060 1650 980V140Q1530 0 1450 0Q1289 0 1170 154Q1050 307 1050 450Q1258 470 1517 633Q1046 710 796 710Q545 710 397.5 630.0Q250 550 250 470Q250 340 399 322Q452 467 550.5 533.5Q649 600 749 600Q869 600 940.5 523.0Q1012 446 975.5 348.0Q939 250 873.5 250.0Q808 250 768.0 293.5Q728 337 667.5 336.5Q607 336 589 279Q571 201 653 137Q589 0 438 0Q290 0 220.0 83.0Q150 166 150 299V730Q235 897 401.5 978.5Q568 1060 845 1060ZM368 981Q261 1031 150 1014V1260Q465 1500 554 1500Q642 1500 780 1410Q917 1320 964 1320Q1011 1320 1119 1410Q1227 1500 1291 1500Q1354 1500 1493 1425Q1632 1350 1750 1350Q1642 1080 1515 1080Q1408 1080 1269.5 1150.0Q1131 1220 1091 1220Q1050 1220 952.5 1142.0Q855 1064 792 1064Q728 1064 592.0 1148.0Q456 1232 417 1232Q377 1232 307 1194Q411 1186 552 1047Z"},{"code":582,"gid":582,"label":"ប","font":"ប","method":"FontCmap","text":"ប","how":{"kind":"cmap","cp":"U+1794"},"x":10508,"adv":879.0,"d":"M150 1224Q150 1300 294.0 1400.0Q438 1500 482 1500Q526 1500 639.5 1440.5Q753 1381 898 1364Q789 1101 694.5 1100.5Q600 1100 529 1135Q458 1170 379.5 1150.0Q301 1130 241 1000Q501 1060 655.5 993.0Q810 926 810 718Q810 570 610 440Q629 390 744.0 355.0Q859 320 1050 320Q1255 320 1377.5 380.0Q1500 440 1500 580Q1500 635 1377.5 682.5Q1255 730 980 650V1224Q980 1300 1109.0 1400.0Q1238 1500 1274 1500Q1310 1500 1433.5 1432.0Q1557 1364 1648 1364Q1569 1091 1484.5 1090.5Q1400 1090 1329.0 1125.0Q1258 1160 1184.5 1140.0Q1111 1120 1081 1000Q1336 1080 1493.0 965.0Q1650 850 1650 601Q1650 366 1450.0 183.0Q1250 0 910 0Q540 0 355.0 137.5Q170 275 150 500Q390 500 520.0 542.5Q650 585 650.0 652.5Q650 720 481.0 710.0Q312 700 150 650Z"},{"code":637,"gid":637,"label":"់","font":"់","method":"FontCmap","text":"់","how":{"kind":"cmap","cp":"U+17CB"},"x":11387,"adv":0.0,"d":"M-1032 2108Q-1074 2108 -1100 2057V2063Q-1100 2237 -1039 2300Q-978 2363 -889 2363Q-801 2363 -759 2304Q-716 2245 -716 2159Q-717 2073 -743 1974Q-769 1876 -828 1788Q-887 1700 -972 1700Q-922 1878 -946 1993Q-972 2108 -1032 2108Z"},{"code":409,"gid":409,"label":"ត្រ","font":"្រ","method":"GsubReverse","text":"្រ","how":{"kind":"gsub","feat":"pref","parts":[[644,"្","block"],[588,"រ","cmap"]]},"x":11387,"adv":415.0,"d":"M700 0Q700 -130 580 -187Q580 -293 721 -346Q862 -399 1045 -400Q1362 -399 1471 -307Q1580 -214 1600 -50Q1650 -50 1650 -150Q1650 -350 1450 -500Q1250 -650 945 -650Q560 -650 376 -527Q191 -404 150 -100Q550 -100 550 140V633Q544 659 488 683Q375 730 150 650V1224Q150 1300 254.0 1400.0Q358 1500 394 1500Q430 1500 543.5 1432.0Q657 1364 750 1364Q669 1091 584.5 1090.5Q500 1090 439.0 1125.0Q378 1160 329.5 1140.0Q281 1120 251 1000Q375 1055 513.0 1003.0Q651 951 700 850Z"},{"code":564,"gid":564,"label":"រ","font":"គ","method":"FontCmap","text":"គ","how":{"kind":"cmap","cp":"U+1782"},"x":11811,"adv":879.0,"d":"M1550 450V567Q1491 512 1468.5 493.0Q1446 474 1466.5 440.0Q1487 406 1518.5 406.0Q1550 406 1550 450ZM845 1060Q1122 1060 1650 980V140Q1530 0 1450 0Q1289 0 1170 154Q1050 307 1050 450Q1258 470 1517 633Q1046 710 796 710Q545 710 397.5 630.0Q250 550 250 470Q250 340 399 322Q452 467 550.5 533.5Q649 600 749 600Q869 600 940.5 523.0Q1012 446 975.5 348.0Q939 250 873.5 250.0Q808 250 768.0 293.5Q728 337 667.5 336.5Q607 336 589 279Q571 201 653 137Q589 0 438 0Q290 0 220.0 83.0Q150 166 150 299V730Q235 897 401.5 978.5Q568 1060 845 1060ZM368 981Q261 1031 150 1014V1260Q465 1500 554 1500Q642 1500 780 1410Q917 1320 964 1320Q1011 1320 1119 1410Q1227 1500 1291 1500Q1354 1500 1493 1425Q1632 1350 1750 1350Q1642 1080 1515 1080Q1408 1080 1269.5 1150.0Q1131 1220 1091 1220Q1050 1220 952.5 1142.0Q855 1064 792 1064Q728 1064 592.0 1148.0Q456 1232 417 1232Q377 1232 307 1194Q411 1186 552 1047Z"},{"code":566,"gid":566,"label":"ង","font":"ង","method":"FontCmap","text":"ង","how":{"kind":"cmap","cp":"U+1784"},"x":12690,"adv":879.0,"d":"M302 1021Q501 1060 655.5 993.0Q810 926 810 718Q810 570 610 440Q629 390 744.0 355.0Q859 320 1050 320Q1255 320 1399.0 418.5Q1543 517 1650 691Q1650 366 1450.0 183.0Q1250 0 910 0Q540 0 355.0 137.5Q170 275 150 500Q390 500 520 543Q650 585 650.0 652.5Q650 720 481.0 710.0Q312 700 150 650V1116Q240 1260 434.5 1380.0Q629 1500 949 1500Q1240 1500 1445.0 1345.0Q1650 1190 1650 1008Q1650 866 1551.0 753.0Q1452 640 1264 640Q960 640 960.0 845.0Q960 1050 1151 1050Q1281 1051 1331 981Q1322 904 1411.5 902.0Q1501 900 1501 955Q1501 1052 1339.0 1121.0Q1177 1190 953 1190Q662 1190 528.5 1136.5Q395 1083 302 1021Z"}]},"labels":[{"doc":"World Bank 2016","font":"Khmer OS Muol Light","g":{"409":{"label":"ត្រ","draws":24,"d":"M700 0Q700 -130 580 -187Q580 -293 721 -346Q862 -399 1045 -400Q1362 -399 1471 -307Q1580 -214 1600 -50Q1650 -50 1650 -150Q1650 -350 1450 -500Q1250 -650 945 -650Q560 -650 376 -527Q191 -404 150 -100Q550 -100 550 140V633Q544 659 488 683Q375 730 150 650V1224Q150 1300 254.0 1400.0Q358 1500 394 1500Q430 1500 543.5 1432.0Q657 1364 750 1364Q669 1091 584.5 1090.5Q500 1090 439.0 1125.0Q378 1160 329.5 1140.0Q281 1120 251 1000Q375 1055 513.0 1003.0Q651 951 700 850Z","b":[150,-650,1650,1500],"adv":850},"627":{"label":"រ","draws":35,"d":"M750 488Q750 0 481 0Q201 0 150 500V1170Q150 1270 244.5 1385.0Q339 1500 458 1500Q517 1500 613.5 1425.0Q710 1350 800 1350Q780 1248 725.0 1179.0Q670 1110 595 1105Q520 1100 469.0 1140.0Q418 1180 369 1180Q320 1179 285.0 1119.5Q250 1060 250 980V688Q250 576 300 469Q350 362 500 377Q650 392 650 511Q650 551 623.0 574.5Q596 598 569.5 567.5Q543 537 467 537Q325 537 325 715Q325 953 527 953Q578 953 636.0 916.0Q694 879 722.0 799.0Q750 719 750 488Z","b":[150,0,800,1500],"adv":900}}},{"doc":"World Bank 2016","font":"Khmer OS Siemreap","g":{"409":{"label":"រ","draws":2465,"d":"M400 -300Q400 -500 650.0 -500.0Q900 -500 900 -300V-140H1050V-300Q1050 -650 650 -650Q250 -650 250 -300V976Q250 1082 50 1102Q202 1306 256 1500L363 1428Q470 1356 550 1393Q550 1260 488 1241Q425 1221 321 1284L266 1171Q400 1112 400 976Z","b":[50,-650,1050,1500],"adv":650},"627":{"label":"ល","draws":4458,"d":"M250 976Q250 1082 50 1102Q202 1306 256 1500L363 1428Q470 1356 550 1393Q550 1260 488 1241Q425 1221 321 1284L266 1171Q400 1112 400 976V480H450Q550 480 550 340Q550 230 420 0H250Z","b":[50,0,550,1500],"adv":650}}},{"doc":"ADB 2023","font":"Khmer OS Muol Light","g":{"409":{"label":"ម្រ","draws":7,"d":"M700 0Q700 -130 580 -187Q580 -293 721 -346Q862 -399 1045 -400Q1362 -399 1471 -307Q1580 -214 1600 -50Q1650 -50 1650 -150Q1650 -350 1450 -500Q1250 -650 945 -650Q560 -650 376 -527Q191 -404 150 -100Q550 -100 550 140V633Q544 659 488 683Q375 730 150 650V1224Q150 1300 254.0 1400.0Q358 1500 394 1500Q430 1500 543.5 1432.0Q657 1364 750 1364Q669 1091 584.5 1090.5Q500 1090 439.0 1125.0Q378 1160 329.5 1140.0Q281 1120 251 1000Q375 1055 513.0 1003.0Q651 951 700 850Z","b":[150,-650,1650,1500],"adv":850},"627":{"label":"ង","draws":7,"d":"M750 488Q750 0 481 0Q201 0 150 500V1170Q150 1270 244.5 1385.0Q339 1500 458 1500Q517 1500 613.5 1425.0Q710 1350 800 1350Q780 1248 725.0 1179.0Q670 1110 595 1105Q520 1100 469.0 1140.0Q418 1180 369 1180Q320 1179 285.0 1119.5Q250 1060 250 980V688Q250 576 300 469Q350 362 500 377Q650 392 650 511Q650 551 623.0 574.5Q596 598 569.5 567.5Q543 537 467 537Q325 537 325 715Q325 953 527 953Q578 953 636.0 916.0Q694 879 722.0 799.0Q750 719 750 488Z","b":[150,0,800,1500],"adv":900}}},{"doc":"ADB 2023","font":"Khmer OS Battambang","g":{"409":{"label":"ប្","draws":2470,"d":"M450 -350Q450 -500 700 -500Q950 -500 950 -350V-100H1150V-350Q1150 -600 700 -600Q250 -600 250 -350V993Q250 1099 50 1131Q70 1232 156 1366Q241 1500 295 1500Q339 1500 410 1457L480 1414Q527 1385 600 1400Q590 1330 553 1277Q515 1223 466 1217Q416 1210 328 1258Q239 1305 213 1247L186 1188Q450 1130 450 1050Z","b":[50,-600,1150,1500],"adv":700},"627":{"label":"វ","draws":3825,"d":"M450 150Q500 150 500 330Q500 400 450 400ZM250 993Q250 1099 50 1131Q70 1232 156 1366Q241 1500 295 1500Q339 1500 410 1457L480 1414Q527 1385 600 1400Q590 1330 553 1277Q515 1223 466 1217Q416 1210 328 1258Q239 1305 213 1247L186 1188Q450 1130 450 1050V500Q600 500 600 330Q600 200 550.0 100.0Q500 0 400 0Q250 0 250 100Z","b":[50,0,600,1500],"adv":700}}}],"twins":[{"gid":562,"text":"ក","adb":{"d":"M1550 450V567Q1491 512 1468.5 493.0Q1446 474 1466.5 440.0Q1487 406 1518.5 406.0Q1550 406 1550 450ZM434 1000H450Q525 1000 597 971Q667 943 707 891Q944 1100 1096 1100Q1282 1100 1650 980V140Q1530 0 1450 0Q1289 0 1170 154Q1050 307 1050 450Q1258 470 1517 633Q1206 750 1056 750Q894 750 750 677V200Q750 0 450 0Q150 0 150 300V450Q244 400 359 400Q473 400 562 458Q636 506 648 604Q626 590 600 580Q528 550 450 550Q150 550 150 775Q150 973 383 997Q248 1069 150 1054V1260Q465 1500 554 1500Q642 1500 780 1410Q917 1320 964 1320Q1011 1320 1119 1410Q1227 1500 1291 1500Q1354 1500 1493 1425Q1632 1350 1750 1350Q1642 1100 1515 1100Q1408 1100 1270 1160Q1131 1220 1091 1220Q1050 1220 953 1137Q855 1054 792 1054Q728 1054 592 1143Q456 1232 417 1232Q377 1232 307 1194Q411 1186 507 1102Z","b":[150,0,1750,1500],"adv":1800},"wb":{"d":"M1550 450V567Q1491 512 1468.5 493.0Q1446 474 1466.5 440.0Q1487 406 1518.5 406.0Q1550 406 1550 450ZM434 1000H450Q525 1000 597 971Q667 943 707 891Q944 1100 1096 1100Q1282 1100 1650 980V140Q1530 0 1450 0Q1289 0 1170 154Q1050 307 1050 450Q1258 470 1517 633Q1206 750 1056 750Q894 750 750 677V200Q750 0 450 0Q150 0 150 300V450Q244 400 359 400Q473 400 562 458Q636 506 648 604Q626 590 600 580Q528 550 450 550Q150 550 150 775Q150 973 383 997Q248 1069 150 1054V1260Q465 1500 554 1500Q642 1500 780 1410Q917 1320 964 1320Q1011 1320 1119 1410Q1227 1500 1291 1500Q1354 1500 1493 1425Q1632 1350 1750 1350Q1642 1100 1515 1100Q1408 1100 1270 1160Q1131 1220 1091 1220Q1050 1220 953 1137Q855 1054 792 1054Q728 1054 592 1143Q456 1232 417 1232Q377 1232 307 1194Q411 1186 507 1102Z","b":[150,0,1750,1500],"adv":1800}},{"gid":588,"text":"រ","adb":{"d":"M650 450V567Q591 512 568.5 493.0Q546 474 566.5 440.0Q587 406 618.5 406.0Q650 406 650 450ZM750 140Q630 0 550 0Q389 0 270 154Q150 307 150 450Q358 470 617 633H622Q594 659 538 683Q425 730 150 650V1224Q150 1300 279.0 1400.0Q408 1500 444 1500Q480 1500 593.5 1432.0Q707 1364 800 1364Q719 1091 634.5 1090.5Q550 1090 479.0 1125.0Q408 1160 344.5 1140.0Q281 1120 251 1000Q425 1055 563.0 1003.0Q701 951 750 850Z","b":[150,0,800,1500],"adv":900},"wb":{"d":"M650 450V567Q591 512 568.5 493.0Q546 474 566.5 440.0Q587 406 618.5 406.0Q650 406 650 450ZM750 140Q630 0 550 0Q389 0 270 154Q150 307 150 450Q358 470 617 633H622Q594 659 538 683Q425 730 150 650V1224Q150 1300 279.0 1400.0Q408 1500 444 1500Q480 1500 593.5 1432.0Q707 1364 800 1364Q719 1091 634.5 1090.5Q550 1090 479.0 1125.0Q408 1160 344.5 1140.0Q281 1120 251 1000Q425 1055 563.0 1003.0Q701 951 750 850Z","b":[150,0,800,1500],"adv":900}},{"gid":627,"text":"េ","adb":{"d":"M750 488Q750 0 481 0Q201 0 150 500V1170Q150 1270 244.5 1385.0Q339 1500 458 1500Q517 1500 613.5 1425.0Q710 1350 800 1350Q780 1248 725.0 1179.0Q670 1110 595 1105Q520 1100 469.0 1140.0Q418 1180 369 1180Q320 1179 285.0 1119.5Q250 1060 250 980V688Q250 576 300 469Q350 362 500 377Q650 392 650 511Q650 551 623.0 574.5Q596 598 569.5 567.5Q543 537 467 537Q325 537 325 715Q325 953 527 953Q578 953 636.0 916.0Q694 879 722.0 799.0Q750 719 750 488Z","b":[150,0,800,1500],"adv":900},"wb":{"d":"M750 488Q750 0 481 0Q201 0 150 500V1170Q150 1270 244.5 1385.0Q339 1500 458 1500Q517 1500 613.5 1425.0Q710 1350 800 1350Q780 1248 725.0 1179.0Q670 1110 595 1105Q520 1100 469.0 1140.0Q418 1180 369 1180Q320 1179 285.0 1119.5Q250 1060 250 980V688Q250 576 300 469Q350 362 500 377Q650 392 650 511Q650 551 623.0 574.5Q596 598 569.5 567.5Q543 537 467 537Q325 537 325 715Q325 953 527 953Q578 953 636.0 916.0Q694 879 722.0 799.0Q750 719 750 488Z","b":[150,0,800,1500],"adv":900}},{"gid":409,"text":"្រ","adb":{"d":"M700 0Q700 -130 580 -187Q580 -293 721 -346Q862 -399 1045 -400Q1362 -399 1471 -307Q1580 -214 1600 -50Q1650 -50 1650 -150Q1650 -350 1450 -500Q1250 -650 945 -650Q560 -650 376 -527Q191 -404 150 -100Q550 -100 550 140V633Q544 659 488 683Q375 730 150 650V1224Q150 1300 254.0 1400.0Q358 1500 394 1500Q430 1500 543.5 1432.0Q657 1364 750 1364Q669 1091 584.5 1090.5Q500 1090 439.0 1125.0Q378 1160 329.5 1140.0Q281 1120 251 1000Q375 1055 513.0 1003.0Q651 951 700 850Z","b":[150,-650,1650,1500],"adv":850},"wb":{"d":"M700 0Q700 -130 580 -187Q580 -293 721 -346Q862 -399 1045 -400Q1362 -399 1471 -307Q1580 -214 1600 -50Q1650 -50 1650 -150Q1650 -350 1450 -500Q1250 -650 945 -650Q560 -650 376 -527Q191 -404 150 -100Q550 -100 550 140V633Q544 659 488 683Q375 730 150 650V1224Q150 1300 254.0 1400.0Q358 1500 394 1500Q430 1500 543.5 1432.0Q657 1364 750 1364Q669 1091 584.5 1090.5Q500 1090 439.0 1125.0Q378 1160 329.5 1140.0Q281 1120 251 1000Q375 1055 513.0 1003.0Q651 951 700 850Z","b":[150,-650,1650,1500],"adv":850}},{"gid":435,"text":"កា","adb":{"d":"M1550 450V567Q1491 512 1468.5 493.0Q1446 474 1466.5 440.0Q1487 406 1518.5 406.0Q1550 406 1550 450ZM2400 450V567Q2341 512 2318.5 493.0Q2296 474 2316.5 440.0Q2337 406 2368.5 406.0Q2400 406 2400 450ZM2500 1150V200Q2500 140 2440 70Q2380 0 2300 0Q2139 0 2020 154Q1900 307 1900 420Q1900 491 2150 560Q2400 629 2400 793Q2400 964 2058.0 1102.0Q1716 1240 1607 1240Q1497 1240 1353.0 1177.0Q1209 1114 1117 1114Q1022 1114 811.5 1183.0Q601 1252 544 1252Q485 1252 348 1197Q477 1193 571 1102L409 1007Q294 1069 150 1054V1260Q614 1500 786 1500Q915 1500 1118.0 1410.0Q1321 1320 1370.0 1320.0Q1419 1320 1579 1410Q1738 1500 1832 1500Q1954 1500 2227.0 1377.5Q2500 1255 2500 1150ZM434 1000Q525 1000 597 971Q667 943 707 891Q944 1100 1096 1100Q1282 1100 1650 980V140Q1530 0 1450 0Q1289 0 1170 154Q1050 307 1050 450Q1258 470 1517 633Q1206 750 1056 750Q894 750 750 677V200Q750 0 450 0Q150 0 150 300V450Q244 400 359 400Q473 400 562 458Q636 506 648 604Q626 590 600 580Q528 550 450 550Q150 550 150 775Q150 1000 434 1000Z","b":[150,0,2500,1500],"adv":2650},"wb":{"d":"M1550 450V567Q1491 512 1468.5 493.0Q1446 474 1466.5 440.0Q1487 406 1518.5 406.0Q1550 406 1550 450ZM2400 450V567Q2341 512 2318.5 493.0Q2296 474 2316.5 440.0Q2337 406 2368.5 406.0Q2400 406 2400 450ZM2500 1150V200Q2500 140 2440 70Q2380 0 2300 0Q2139 0 2020 154Q1900 307 1900 420Q1900 491 2150 560Q2400 629 2400 793Q2400 964 2058.0 1102.0Q1716 1240 1607 1240Q1497 1240 1353.0 1177.0Q1209 1114 1117 1114Q1022 1114 811.5 1183.0Q601 1252 544 1252Q485 1252 348 1197Q477 1193 571 1102L409 1007Q294 1069 150 1054V1260Q614 1500 786 1500Q915 1500 1118.0 1410.0Q1321 1320 1370.0 1320.0Q1419 1320 1579 1410Q1738 1500 1832 1500Q1954 1500 2227.0 1377.5Q2500 1255 2500 1150ZM434 1000Q525 1000 597 971Q667 943 707 891Q944 1100 1096 1100Q1282 1100 1650 980V140Q1530 0 1450 0Q1289 0 1170 154Q1050 307 1050 450Q1258 470 1517 633Q1206 750 1056 750Q894 750 750 677V200Q750 0 450 0Q150 0 150 300V450Q244 400 359 400Q473 400 562 458Q636 506 648 604Q626 590 600 580Q528 550 450 550Q150 550 150 775Q150 1000 434 1000Z","b":[150,0,2500,1500],"adv":2650}},{"gid":459,"text":"មា","adb":{"d":"M2290 450V567Q2231 512 2208.5 493.0Q2186 474 2206.5 440.0Q2227 406 2258.5 406.0Q2290 406 2290 450ZM1650 601Q1650 366 1450.0 183.0Q1250 0 910 0Q540 0 355.0 137.5Q170 275 150 500Q390 500 520.0 542.5Q650 585 650.0 652.5Q650 720 481.0 710.0Q312 700 150 650V1224Q150 1300 294.0 1400.0Q438 1500 482 1500Q526 1500 639.5 1440.5Q753 1381 898 1364Q789 1101 694.5 1100.5Q600 1100 529 1135Q458 1170 379.5 1150.0Q301 1130 241 1000Q501 1060 655.5 993.0Q810 926 810 718Q810 570 610 440Q629 390 744.0 355.0Q859 320 1050 320Q1255 320 1377.5 380.0Q1500 440 1500 580Q1500 635 1397.5 682.5Q1295 730 1020 650V1174Q1020 1250 1218.0 1375.0Q1416 1500 1636 1500Q1906 1500 2148.0 1387.0Q2390 1274 2390 1170V200Q2390 140 2330 70Q2270 0 2190 0Q2029 0 1910 154Q1790 307 1790 420Q1790 491 2040 560Q2290 629 2290 793Q2290 904 2011 1047Q1731 1190 1561 1190Q1420 1190 1297 1145Q1173 1100 1121 1000Q1376 1080 1513.0 965.0Q1650 850 1650 601ZM849 732Q981 611 1095.0 590.5Q1209 570 1361 571Q1292 446 1142 414Q993 383 720 482Q833 576 849 732Z","b":[150,0,2390,1500],"adv":2540},"wb":{"d":"M2290 450V567Q2231 512 2208.5 493.0Q2186 474 2206.5 440.0Q2227 406 2258.5 406.0Q2290 406 2290 450ZM1650 601Q1650 366 1450.0 183.0Q1250 0 910 0Q540 0 355.0 137.5Q170 275 150 500Q390 500 520.0 542.5Q650 585 650.0 652.5Q650 720 481.0 710.0Q312 700 150 650V1224Q150 1300 294.0 1400.0Q438 1500 482 1500Q526 1500 639.5 1440.5Q753 1381 898 1364Q789 1101 694.5 1100.5Q600 1100 529 1135Q458 1170 379.5 1150.0Q301 1130 241 1000Q501 1060 655.5 993.0Q810 926 810 718Q810 570 610 440Q629 390 744.0 355.0Q859 320 1050 320Q1255 320 1377.5 380.0Q1500 440 1500 580Q1500 635 1397.5 682.5Q1295 730 1020 650V1174Q1020 1250 1218.0 1375.0Q1416 1500 1636 1500Q1906 1500 2148.0 1387.0Q2390 1274 2390 1170V200Q2390 140 2330 70Q2270 0 2190 0Q2029 0 1910 154Q1790 307 1790 420Q1790 491 2040 560Q2290 629 2290 793Q2290 904 2011 1047Q1731 1190 1561 1190Q1420 1190 1297 1145Q1173 1100 1121 1000Q1376 1080 1513.0 965.0Q1650 850 1650 601ZM849 732Q981 611 1095.0 590.5Q1209 570 1361 571Q1292 446 1142 414Q993 383 720 482Q833 576 849 732Z","b":[150,0,2390,1500],"adv":2540}}],"mef":{"upem":2048,"glyphs":[{"gid":377,"text":"្រ","how":"569 + រ","d":"M378 1086 601 1426 834 1270 722 1100 519 1230 470 1167 675 1008V-568Q675 -601 700 -626Q718 -653 749 -671Q816 -707 885 -707Q958 -707 1044 -689Q1126 -667 1131 -572V-317Q1131 -302 1212 -284Q1241 -281 1266 -291Q1297 -301 1297 -328V-534Q1294 -723 1160 -752Q1108 -771 1026 -774Q987 -776 948.0 -777.5Q909 -779 870 -781Q676 -778 593 -700Q507 -622 512 -505V982Z","b":[378,-781,1297,1426],"adv":707},{"gid":251,"text":"្ច","how":"569 + ច","d":"M-314 -528Q-311 -518 -322 -510Q-363 -463 -363 -427Q-347 -352 -329 -352Q-289 -316 -218 -313Q-176 -308 -148 -345Q-133 -369 -133 -394Q-141 -476 -173 -501Q-177 -517 -99 -579Q-64 -590 -41.0 -597.5Q-18 -605 -7 -609Q-7 -618 -18 -656Q-32 -691 -63 -694Q-106 -691 -155 -660Q-169 -647 -185.0 -635.5Q-201 -624 -218 -613Q-255 -676 -329 -720Q-415 -776 -573 -779Q-673 -779 -741 -738Q-823 -687 -823 -660Q-819 -635 -763 -599Q-737 -583 -704.0 -557.0Q-671 -531 -629 -494Q-586 -436 -577 -398Q-577 -383 -586 -372Q-590 -368 -601.0 -354.0Q-612 -340 -629 -316Q-625 -231 -519 -220Q-474 -220 -445 -238Q-418 -259 -396 -291Q-374 -322 -374 -365Q-374 -431 -441 -513Q-485 -561 -522 -588Q-542 -601 -561.0 -613.0Q-580 -625 -597 -638Q-604 -645 -604 -653Q-599 -676 -533 -676Q-476 -676 -421 -653Q-383 -635 -352 -595Q-314 -557 -314 -528Z","b":[-823,-779,-7,-220],"adv":3},{"gid":290,"text":"្ឋ","how":"569 + ឋ","d":"M-851 -432 -822 -368Q-795 -313 -717 -290H-321V-245Q-277 -216 -211 -216Q-151 -216 -113 -242V-290H-55Q-48 -287 -17 -345Q-17 -393 -55 -401H-109Q-109 -680 -136 -726Q-164 -774 -221 -779H-359L-515 -649Q-539 -652 -592 -712Q-643 -775 -645 -777H-652Q-659 -777 -672.5 -776.5Q-686 -776 -706 -775Q-770 -772 -809 -750Q-851 -669 -851 -652ZM-677 -661Q-675 -659 -655.0 -642.0Q-635 -625 -596 -591Q-559 -559 -530.0 -536.5Q-501 -514 -480 -500Q-417 -500 -350 -549L-281 -602L-288 -401H-596L-677 -464Z","b":[-851,-779,-17,-216],"adv":0},{"gid":326,"text":"ទា","how":"ទ + 482","d":"M1900 1227V-2H1726V1141L1415 1278L1257 1212Q1285 1154 1287 1082Q1287 1000 1248 930Q1198 858 1096 845Q990 845 920 881Q846 916 846 993Q854 1021 866.5 1045.0Q879 1069 895 1089Q921 1127 976 1127Q1012 1127 1039 1114Q1099 1064 1121 1057Q1157 1070 1157 1127Q1157 1173 1128 1223Q1095 1262 1005 1279Q987 1281 967.5 1282.0Q948 1283 927 1283Q854 1283 772 1263Q695 1245 636 1167Q580 1086 584 1000Q584 919 605 870Q652 787 757 738Q866 685 958 678Q998 678 1014 697Q1029 707 1036 725Q1041 735 1047.5 744.5Q1054 754 1061 763Q1071 781 1110 792Q1221 797 1255 760Q1287 710 1287 671Q1287 651 1276 615L1181 563V208Q1181 134 1132 89Q1106 69 1076.0 53.0Q1046 37 1014 25Q880 -3 847 -3H837Q822 -3 782.0 3.0Q742 9 676 22Q613 44 562 85Q506 123 506 192V534Q509 608 584 608Q632 608 665 574Q703 541 703 478V181Q703 110 739 92Q772 74 839 71Q887 67 947 85Q994 100 998 170V563Q973 563 946.5 566.0Q920 569 891 574Q859 579 827.0 584.5Q795 590 761 597Q693 615 632 648Q600 665 567.0 687.5Q534 710 502 738Q410 842 410 1014Q412 1120 445.0 1193.5Q478 1267 544 1319Q665 1419 842 1426Q1032 1426 1157 1333Q1168 1325 1177.5 1316.5Q1187 1308 1196 1299L1480 1426Z","b":[410,-3,1900,1426],"adv":1910},{"gid":370,"text":"យា","how":"យ + 482","d":"M1938 1013V251Q1938 140 1845 67Q1747 -7 1549 -10Q1319 -7 1219 81Q1189 62 1158.5 47.5Q1128 33 1096 22Q1040 0 923 -3Q512 0 512 282V1379L697 1438H698Q706 1438 792 1393Q809 1380 825.5 1362.0Q842 1344 856 1319Q881 1270 881 1185Q877 1108 827 1067Q774 1019 697 1019V241Q697 170 767 130Q825 81 908 81Q987 89 1057 123Q1131 156 1134 226V934L959 1053L1212 1442L1438 1274L1330 1104L1134 1223L1089 1160L1312 1004V226Q1312 201 1337 177Q1347 164 1360.0 152.5Q1373 141 1389 130Q1427 108 1464.0 94.5Q1501 81 1538 74Q1752 78 1760 215V976L1622 1149L2081 1426L2567 1117V-7H2410V-3H2407V1019L1964 1288L1784 1171ZM697 1131Q753 1149 767 1205Q767 1320 697 1357Z","b":[512,-10,2567,1442],"adv":2573},{"gid":427,"text":"អា","how":"អ + 482","d":"M1347 0H1177Q1113 10 1056 78Q992 145 992 251Q992 337 1052 382Q1103 427 1177 427L1176 574H681L680 -7H511Q454 -2 395 63Q325 130 325 248Q325 328 384 375Q436 418 511 418V982L377 1086L600 1426L833 1270L721 1100L533 1216L484 1160L688 1008V729H1176L1175 983L1020 1149L1479 1426L1965 1118V-7H1808V-3H1805V1019L1402 1288L1182 1171L1345 1017ZM1106 241Q1106 119 1177 81V311Q1121 293 1106 241ZM440 233Q440 107 511 78V304Q455 286 440 233Z","b":[325,-7,1965,1426],"adv":1973}]},"upem":2048};
+(function () {
+  const NS = 'http://www.w3.org/2000/svg';
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  // Combining Khmer signs shown alone get a dotted circle so they are visible.
+  const show = t => t && /^[឴-៓៝]/.test(t) ? '◌' + t : (t === ' ' ? '␣' : t);
+  const SRC = {
+    cmap: ['var(--src-cmap)', 'character map'], block: ['var(--src-block)', 'Khmer OS block'],
+    gsub: ['var(--src-gsub)', 'shaping rule'], tounicode: ['var(--src-label)', 'PDF label'],
+  };
+  const tag = k => `<span class="tagx" style="--c:${SRC[k][0]}">${SRC[k][1]}</span>`;
+  const U = DATA.upem, K = 1000 / U;
+
+  // ---- line explorer
+  const L = DATA.line.glyphs;
+  const lie = g => g.label !== g.text;
+  const svg = document.getElementById('line');
+  const W = L[L.length - 1].x + L[L.length - 1].adv;
+  let mode = 'label', sel = L.findIndex(g => g.gid === 409);
+  const layer = document.createElementNS(NS, 'g');
+  svg.append(layer);
+  const selbox = document.createElementNS(NS, 'rect');
+  selbox.setAttribute('class', 'selbox');
+  selbox.setAttribute('rx', 40);
+  layer.append(selbox);
+  const gs = L.map((g, i) => {
+    const e = document.createElementNS(NS, 'g');
+    e.setAttribute('class', 'g' + (lie(g) ? ' lie' : ''));
+    e.innerHTML = `<path transform="translate(${g.x} 0) scale(${K} ${-K})" d="${g.d}"/>`;
+    layer.append(e);
+    return e;
+  });
+  // Hit areas: each glyph's advance (zero-width marks get a narrow strip at their origin).
+  L.forEach((g, i) => {
+    const r = document.createElementNS(NS, 'rect');
+    const w = Math.max(g.adv, 160);
+    r.setAttribute('class', 'hit');
+    r.setAttribute('x', g.adv ? g.x : g.x - 80); r.setAttribute('y', -1000); r.setAttribute('width', w); r.setAttribute('height', 1500);
+    r.addEventListener('click', () => pick(i));
+    layer.append(r);
+  });
+  const bb = layer.getBBox();
+  svg.setAttribute('viewBox', `${bb.x - 60} ${bb.y - 60} ${bb.width + 120} ${bb.height + 120}`);
+
+  const chips = document.getElementById('chips');
+  chips.innerHTML = L.map((g, i) => `<button type="button" class="chip${lie(g) ? ' lie' : ''}" data-i="${i}" aria-pressed="false"><small>${g.gid}</small><span class="t kh"></span></button>`).join('');
+  chips.querySelectorAll('.chip').forEach(c => c.addEventListener('click', () => pick(+c.dataset.i)));
+
+  function how(g) {
+    const h = g.how;
+    if (h.kind === 'cmap') return `${tag('cmap')}<br>The font's character map sends ${h.cp} <span class="kh">${esc(show(g.font))}</span> to glyph ${g.gid}.`;
+    if (h.kind === 'block') return `${tag('block')}<br>${h.cp} sits at its place in the Khmer OS block.`;
+    if (h.kind === 'gsub') {
+      const parts = h.parts.map(([gid, t, src]) => `<span class="kh">${esc(show(t))}</span> (glyph ${gid}, ${src === 'cmap' ? 'character map' : 'block order: 562 + ' + (gid - 562)})`).join(' + ');
+      return `${tag('gsub')}<br>Rule <code>${h.feat}</code>: ${parts} → glyph ${g.gid}.`;
+    }
+    return `${tag('tounicode')}<br>The font has no Khmer meaning for this glyph, so the label is used.`;
+  }
+  function render() {
+    const g = L[sel];
+    svg.classList.toggle('mode-font', mode === 'font');
+    layer.classList.toggle('mode-font', mode === 'font');
+    gs.forEach((e, i) => e.classList.toggle('sel', i === sel));
+    const b = gs[sel].getBBox();
+    const pad = 40;
+    selbox.setAttribute('x', b.x - pad); selbox.setAttribute('y', b.y - pad);
+    selbox.setAttribute('width', b.width + 2 * pad); selbox.setAttribute('height', b.height + 2 * pad);
+    chips.querySelectorAll('.chip').forEach((c, i) => {
+      const x = L[i];
+      c.setAttribute('aria-pressed', i === sel);
+      c.classList.toggle('lie', mode === 'label' && lie(x));
+      c.querySelector('.t').textContent = show(mode === 'label' ? x.label : x.text);
+    });
+    const label = L.map(x => lie(x) ? `<span class="bad">${esc(x.label)}</span>` : esc(x.label)).join('');
+    document.getElementById('out').innerHTML = mode === 'label'
+      ? `<small>labels joined</small><span class="kh">${label}</span><small>= pdftotext</small><span class="kh">ការររៀបចំត្រកបខ័ណឌត្ររប់ត្ររង</span>`
+      : `<small>font, drawing order</small><span class="kh">${esc(L.map(x => x.text).join('​'))}</span><small>khpdf, reordered</small><span class="kh">ការរៀបចំក្របខ័ណ្ឌគ្រប់គ្រង</span>`;
+    const ok = !lie(g);
+    const gb = gs[sel].querySelector('path').getBBox();
+    const shape = `<svg class="mini" viewBox="${gb.x - 80} ${-gb.y - gb.height - 80} ${gb.width + 160} ${gb.height + 160}" aria-hidden="true"><path transform="scale(1 -1)" d="${g.d}"/></svg>`;
+    document.getElementById('detail').innerHTML = `<h4>Glyph ${g.gid} <code>code 0x${g.code.toString(16).padStart(4, '0').toUpperCase()}</code></h4>
+      <div class="drow"><span>The page draws</span><span>${shape}</span></div>
+      <div class="drow"><span>The PDF's label</span><span><span class="big kh${ok ? '' : ' bad'}" style="${ok ? '' : 'color:var(--src-label)'}">${esc(show(g.label))}</span>${ok ? ' <span class="muted small">agrees with the font</span>' : ' <span class="small" style="color:var(--src-label)">wrong</span>'}</span></div>
+      <div class="drow"><span>The font says</span><span><span class="big kh">${esc(show(g.font))}</span><br>${how(g)}</span></div>
+      <div class="drow"><span>khpdf uses</span><span><span class="big kh">${esc(show(g.text))}</span> <span class="muted small">${g.method === 'ToUnicode' ? 'from the label (the font has no Khmer for it)' : 'from the font'}</span></span></div>`;
+  }
+  function pick(i) { sel = i; render(); }
+  document.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => {
+    mode = b.dataset.mode;
+    document.querySelectorAll('[data-mode]').forEach(x => x.setAttribute('aria-pressed', x === b));
+    render();
+  }));
+  render();
+  const nlie = L.filter(lie).length, by = k => L.filter(g => g.how.kind === k).length;
+  const blockParts = [...new Set(L.flatMap(g => g.how.kind === 'gsub' ? g.how.parts.filter(p => p[2] === 'block').map(p => p[1]) : []))];
+  document.getElementById('tally').innerHTML = `In this heading <b>${nlie} of ${L.length}</b> glyphs carry a wrong label. khpdf takes all ${L.length} from the font: ${by('cmap')} straight from its character map and ${by('gsub')} from its shaping rules run backwards. Those rules need ${blockParts.length} letters the map had dropped (${blockParts.map(t => `<span class="kh">${esc(show(t))}</span>`).join(' ')}), which the Khmer OS block order supplies.`;
+
+  // ---- four labels
+  function glyphSvg(o, box) {
+    const [x0, y0, x1, y1] = box;
+    return `<svg viewBox="${x0} ${-y1} ${x1 - x0} ${y1 - y0}" aria-hidden="true"><path transform="scale(1 -1)" d="${o.d}"/></svg>`;
+  }
+  const lab4 = document.getElementById('labels4');
+  function renderLabels(gid) {
+    lab4.innerHTML = DATA.labels.map(f => {
+      const o = f.g[gid];
+      return `<div class="lab">${glyphSvg(o, [-200, -800, 1900, 1700])}<div class="lb kh">${esc(show(o.label))}</div><small><b>${esc(f.font)}</b><br>${esc(f.doc)} · ${o.draws.toLocaleString('en')} draws</small></div>`;
+    }).join('');
+  }
+  document.querySelectorAll('[data-g]').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('[data-g]').forEach(x => x.setAttribute('aria-pressed', x === b));
+    renderLabels(b.dataset.g);
+  }));
+  renderLabels('409');
+
+  // ---- twins
+  document.getElementById('twins').innerHTML = DATA.twins.map(t => {
+    const box = [-250, -800, 2650, 1700];
+    return `<div class="twin"><div class="pair"><div>${glyphSvg(t.adb, box)}ADB 2023</div><div>${glyphSvg(t.wb, box)}WB 2016</div></div><p>glyph ${t.gid} <span class="kh">${esc(show(t.text))}</span> · <b>${t.adb.d === t.wb.d ? 'identical' : 'different'}</b></p></div>`;
+  }).join('');
+
+  // ---- agreement meters (khpdf's khmer_os_template_applies on each font's /ToUnicode)
+  const METERS = [
+    ['Khmer OS Muol Light', 'ADB 2023 heading font', 38, 35],
+    ['Khmer OS Battambang', 'ADB 2023 body text, page 1', 72, 60],
+    ['Khmer OS Muol Light', 'World Bank 2016 heading font', 46, 35],
+  ];
+  document.getElementById('meters').innerHTML = METERS.map(([f, d, n, a]) => {
+    const p = a / n, yes = a * 10 >= n * 8;
+    return `<div class="meter${yes ? '' : ' no'}"><span>${f}<small>${d}</small></span><div class="bar"><i style="width:${(p * 100).toFixed(1)}%"></i></div><b>${a}/${n} · ${Math.round(p * 100)}%<small>${yes ? 'applied' : 'not applied'}</small></b></div>`;
+  }).join('');
+
+  // ---- inferred ligatures
+  document.getElementById('ligs').innerHTML = DATA.mef.glyphs.map(g => {
+    const [a, b] = g.how.split(' + ');
+    const fmt = s => /^\d+$/.test(s) ? `<em>${s}</em>` : `<span class="kh">${s}</span>`;
+    const cx = (g.b[0] + g.b[2]) / 2;
+    return `<div class="lig">${glyphSvg(g, [cx - 1500, -900, cx + 1500, 1600])}<div class="f">${fmt(a)} + ${fmt(b)} → <span class="kh">${esc(show(g.text))}</span></div></div>`;
+  }).join('');
+})();
+
+// ---- pipeline: real glyphs from samples/, khpdf's real decision at each stage
+const PIPE_SHAPES = {"wb588":{"d":"M650 450V567Q591 512 568.5 493.0Q546 474 566.5 440.0Q587 406 618.5 406.0Q650 406 650 450ZM750 140Q630 0 550 0Q389 0 270 154Q150 307 150 450Q358 470 617 633H622Q594 659 538 683Q425 730 150 650V1224Q150 1300 279.0 1400.0Q408 1500 444 1500Q480 1500 593.5 1432.0Q707 1364 800 1364Q719 1091 634.5 1090.5Q550 1090 479.0 1125.0Q408 1160 344.5 1140.0Q281 1120 251 1000Q425 1055 563.0 1003.0Q701 951 750 850Z","b":[150,0,800,1500]},"wb409":{"d":"M700 0Q700 -130 580 -187Q580 -293 721 -346Q862 -399 1045 -400Q1362 -399 1471 -307Q1580 -214 1600 -50Q1650 -50 1650 -150Q1650 -350 1450 -500Q1250 -650 945 -650Q560 -650 376 -527Q191 -404 150 -100Q550 -100 550 140V633Q544 659 488 683Q375 730 150 650V1224Q150 1300 254.0 1400.0Q358 1500 394 1500Q430 1500 543.5 1432.0Q657 1364 750 1364Q669 1091 584.5 1090.5Q500 1090 439.0 1125.0Q378 1160 329.5 1140.0Q281 1120 251 1000Q375 1055 513.0 1003.0Q651 951 700 850Z","b":[150,-650,1650,1500]},"undp177":{"d":"M322 -268Q206 -268 141.0 -218.5Q76 -169 76 -78V368Q76 394 67.5 406.5Q59 419 44 425V498Q44 551 70.0 578.5Q96 606 147 606H252V478H204Q186 478 186 458V448Q218 436 232.0 417.5Q246 399 246 364V-78Q246 -111 266.0 -129.5Q286 -148 322 -148Q358 -148 378.0 -129.5Q398 -111 398 -78V-50H568V-78Q568 -169 503.0 -218.5Q438 -268 322 -268Z","b":[44,-268,568,606]},"mef377":{"d":"M378 1086 601 1426 834 1270 722 1100 519 1230 470 1167 675 1008V-568Q675 -601 700 -626Q718 -653 749 -671Q816 -707 885 -707Q958 -707 1044 -689Q1126 -667 1131 -572V-317Q1131 -302 1212 -284Q1241 -281 1266 -291Q1297 -301 1297 -328V-534Q1294 -723 1160 -752Q1108 -771 1026 -774Q987 -776 948.0 -777.5Q909 -779 870 -781Q676 -778 593 -700Q507 -622 512 -505V982Z","b":[378,-781,1297,1426]},"adb627":{"d":"M750 488Q750 0 481 0Q201 0 150 500V1170Q150 1270 244.5 1385.0Q339 1500 458 1500Q517 1500 613.5 1425.0Q710 1350 800 1350Q780 1248 725.0 1179.0Q670 1110 595 1105Q520 1100 469.0 1140.0Q418 1180 369 1180Q320 1179 285.0 1119.5Q250 1060 250 980V688Q250 576 300 469Q350 362 500 377Q650 392 650 511Q650 551 623.0 574.5Q596 598 569.5 567.5Q543 537 467 537Q325 537 325 715Q325 953 527 953Q578 953 636.0 916.0Q694 879 722.0 799.0Q750 719 750 488Z","b":[150,0,800,1500]},"mef337":{"d":"M1891 1287Q1924 1341 1924 1390Q1924 1440 1902 1483Q1888 1512 1877.0 1535.0Q1866 1558 1857 1575Q1835 1606 1828 1658Q1832 1668 1891 1712H1976Q2027 1664 2043 1609Q2052 1562 2052 1509Q2052 1452 2045.5 1405.5Q2039 1359 2023 1313Q1989 1226 1989 1217V-2H1815V1141L1504 1278L1349 1213Q1380 1150 1382 1075Q1379 948 1317 874Q1254 796 1149 796Q1064 800 1000 845Q935 881 935 972Q942 1075 1042 1078Q1055 1078 1072.5 1075.0Q1090 1072 1113 1067Q1147 1054 1165 1033Q1180 1008 1205 1008Q1250 1026 1254 1096Q1254 1148 1216 1201Q1178 1252 1078 1283Q1022 1297 982 1297Q827 1294 735 1174Q682 1095 686 1011Q686 935 709 877Q738 807 823 767Q865 745 910.5 727.5Q956 710 1010 697Q1122 674 1214.0 658.0Q1306 642 1379 633V219Q1379 128 1357 85Q1329 36 1286 18Q1210 -7 1134 -7H1120Q1092 -5 1062.0 3.0Q1032 11 1000 25Q972 39 941.0 58.0Q910 77 876 100Q810 146 761.0 184.0Q712 222 678 251V-7L501 -3V601Q472 633 472 668Q472 686 494 704Q514 718 543 718Q590 718 631 686Q672 651 682 577V367Q682 339 713 311Q727 296 744.0 283.0Q761 270 780 259Q822 233 853.5 216.5Q885 200 908 192Q924 188 944.0 182.0Q964 176 990 166Q1036 141 1082 141Q1122 141 1160 170Q1190 201 1190 270V548Q1187 548 1130.0 561.5Q1073 575 961 601Q913 615 864.5 632.0Q816 649 767 668Q668 699 593 749Q537 793 516 867Q487 946 487 1037Q490 1222 624 1326Q751 1426 932 1435Q1119 1429 1250 1333Q1260 1325 1269.5 1316.5Q1279 1308 1287 1300L1569 1426Z","b":[472,-7,2052,1712]}};
+const STAGES = [
+  ['cmap', 'Character map', 'cmap'], ['block', 'Khmer OS block order', 'cmap + offset'], ['names', 'Glyph names', 'post'],
+  ['roles', 'Role in the rules', 'GSUB roles'], ['gsub', 'Shaping rules, backwards', 'GSUB'], ['tpl', 'Shared Khmer OS layout', 'built in'],
+  ['labels', 'Agreeing labels', 'GSUB + labels'], ['sib', 'Sibling copy', 'same font'],
+];
+const PIPE = [
+  { id: 'wb588', title: 'រ', sub: 'World Bank 2016', font: 'Khmer OS Muol Light', gid: 588, label: 'រ', upem: 2048, result: 'រ',
+    s: { cmap: ['yes', 'U+179A <span class="kh">រ</span> → glyph 588.'] },
+    end: 'The font names a Khmer letter, so khpdf uses it. Here the label happens to agree.' },
+  { id: 'wb409', title: '្រ', sub: 'World Bank 2016', font: 'Khmer OS Muol Light', gid: 409, label: 'ត្រ', upem: 2048, result: '្រ',
+    s: { cmap: ['no', 'No letter maps to it: it is a built shape.'], block: ['help', 'The 45 kept letters all sit at 562 + offset, so <span class="kh">្</span> (U+17D2) is glyph 644.'],
+      names: ['no', 'This copy has no glyph names.'], roles: ['no', 'Not needed: <span class="kh">្</span> is already known.'],
+      gsub: ['yes', 'Rule <code>pref</code>: <span class="kh">្</span> (644) + <span class="kh">រ</span> (588) → glyph 409.'] },
+    end: 'The font says <span class="kh">្រ</span>, so the label <span class="kh">ត្រ</span> is ignored.' },
+  { id: 'undp177', title: '្រ', sub: 'UNDP 2024', font: 'Kantumruy Pro', gid: 177, label: '\uFFFD', upem: 1000, result: '្រ',
+    s: { cmap: ['no', 'No letter maps to it.'], block: ['no', 'This font does not store Khmer in block order.'],
+      names: ['yes', 'Named <code>uni17D2179A</code>: U+17D2 U+179A, <span class="kh">្រ</span>.'] },
+    end: 'The label is a broken character (U+FFFD); the glyph name gives <span class="kh">្រ</span>.' },
+  { id: 'mef377', title: '្រ', sub: 'ADB 2014', font: 'Khmer MEF1', gid: 377, label: 'ប្', upem: 2048, result: '្រ',
+    s: { cmap: ['no', 'No letter maps to it, and the map lost <span class="kh">្</span> and <span class="kh">ា</span>.'], block: ['no', 'Not a Khmer OS font: no block order.'],
+      names: ['no', 'This copy has no glyph names.'], roles: ['help', 'Glyph 569 starts 31 rules with a known consonant, so it is <span class="kh">្</span>.'],
+      gsub: ['yes', 'Rule <code>pref</code>: <span class="kh">្</span> (569) + <span class="kh">រ</span> (376) → glyph 377.'] },
+    end: 'The font says <span class="kh">្រ</span>, so the label <span class="kh">ប្</span> is ignored.' },
+  { id: 'adb627', title: 'េ', sub: 'ADB 2023', font: 'Khmer OS Muol Light', gid: 627, label: 'ង', upem: 2048, result: 'េ',
+    s: { cmap: ['no', 'This copy has no character map at all.'], block: ['no', 'No map, so nothing to line up.'], names: ['no', 'No glyph names.'],
+      roles: ['no', 'No shaping rules.'], gsub: ['no', 'No shaping rules.'],
+      tpl: ['yes', 'Khmer OS layout: glyph 627 is <span class="kh">េ</span>. 35 of the PDF\'s 38 single-letter labels agree with the layout, above the 80% bar.'] },
+    end: 'The layout says <span class="kh">េ</span>, so the label <span class="kh">ង</span> is ignored.' },
+  { id: 'mef337', title: 'នៅ', sub: 'ADB 2014', font: 'Khmer MEF1', gid: 337, label: 'ៅ', upem: 2048, result: 'នៅ', resultLabel: 'Result: font rules + agreeing labels',
+    s: { cmap: ['no', 'No letter maps to it.'], block: ['no', 'Not a Khmer OS font: no block order.'], names: ['no', 'This copy has no glyph names.'],
+      roles: ['no', 'Finds <span class="kh">្</span> and <span class="kh">ា</span>, but not glyph 524, which this shape is built from.'],
+      gsub: ['no', 'Rule: <span class="kh">ន</span> (333) + glyph 524 → 337, but 524 is unknown.'], tpl: ['no', 'Not a Khmer OS font.'],
+      labels: ['yes', 'Four shapes built from glyph 524 (with <span class="kh">ក</span>, <span class="kh">ទ</span>, <span class="kh">ន</span> and <span class="kh">ហ</span>) are all labelled <span class="kh">ៅ</span>, so 524 is the <span class="kh">ៅ</span> part, and the rule gives 337 = <span class="kh">នៅ</span>.'] },
+    end: 'One label could be wrong; four agreeing ones settle it. Read with the <span class="kh">េ</span> drawn before it, the word is <span class="kh">នៅ</span>.' },
+  { id: 'wb1', title: '␣', sub: 'World Bank 2016', font: 'Khmer OS Muol Light', gid: 1, label: ' ', upem: 2048, result: ' ', fallback: true, shapeNote: 'A space has no shape.',
+    s: { cmap: ['yes', 'U+0020, a space: an answer, but not a Khmer one.'] },
+    end: 'The font\'s answer isn\'t Khmer, so khpdf uses the PDF\'s label, a space, which looks sound.' },
+];
+(function () {
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const show = t => t == null ? '' : /^[\u17B4-\u17D3\u17DD]/.test(t) ? '\u25CC' + t : (t === ' ' ? '␣' : t);
+  const shape = (id, h) => {
+    const g = PIPE_SHAPES[id];
+    if (!g || !g.b) return null;
+    const [x0, y0, x1, y1] = g.b, pad = (y1 - y0) * 0.15, w = x1 - x0, hh = y1 - y0;
+    return `<svg viewBox="${x0 - pad} ${-y1 - pad} ${w + 2 * pad} ${hh + 2 * pad}" aria-hidden="true"><path transform="scale(1 -1)" d="${g.d}"/></svg>`;
+  };
+  const pex = document.getElementById('pex'), card = document.getElementById('pcard'), list = document.getElementById('stages');
+  pex.innerHTML = PIPE.map((e, i) => `<button type="button" data-i="${i}" aria-pressed="false">${shape(e.id) || '<svg viewBox="0 0 10 10"></svg>'}<span><span class="kh">${esc(show(e.title))}</span> glyph ${e.gid}<small>${esc(e.sub)}</small></span></button>`).join('');
+  let timers = [];
+  function render(i) {
+    timers.forEach(clearTimeout); timers = [];
+    const e = PIPE[i];
+    pex.querySelectorAll('button').forEach((b, k) => b.setAttribute('aria-pressed', k === i));
+    card.innerHTML = `${shape(e.id) || `<div class="noshape">${esc(e.shapeNote || '')}</div>`}<dl>
+      <dt>File</dt><dd>${esc(e.sub)}</dd><dt>Font</dt><dd>${esc(e.font)}</dd><dt>Glyph</dt><dd>${e.gid}</dd>
+      <dt>PDF label</dt><dd>${e.label == null ? '<span class="muted">none</span>' : e.label === '\uFFFD' ? '<span class="lbl">U+FFFD �</span>' : `<span class="kh ${e.label === e.result ? '' : 'lbl'}">${esc(show(e.label))}</span>`}</dd>
+</dl>`;
+    const answered = STAGES.findIndex(([k]) => e.s[k] && e.s[k][0] === 'yes');
+    list.innerHTML = '<div class="flow"></div>' + STAGES.map(([k, name, tech], n) => {
+      const st = e.s[k];
+      const cls = st ? st[0] : 'skip';
+      const note = st ? st[1] : (n > answered ? 'Not needed.' : '');
+      return `<li class="st ${cls} pending"><span class="dot">${n + 1}</span><b>${name}<em>${tech}</em></b><span>${note}</span></li>`;
+    }).join('') + `<li class="st final pending"><span class="dot">→</span><b>${e.resultLabel || (e.fallback ? 'Result: the PDF\'s label' : 'Result: from the font')}</b><span class="res kh">${esc(show(e.result))}</span><span>${e.end}</span></li>`;
+    const items = [...list.querySelectorAll('.st')], flow = list.querySelector('.flow');
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reveal = (k) => {
+      items[k].classList.remove('pending');
+      const li = k === items.length - 1 ? items[k] : items[Math.min(k, answered)];
+      flow.style.height = (li.offsetTop + 3) + 'px';
+    };
+    if (reduce) { items.forEach((_, k) => reveal(k)); return; }
+    items.forEach((_, k) => {
+      const delay = k <= answered ? k * 260 : answered * 260 + 300 + (k - answered) * 60;
+      timers.push(setTimeout(() => reveal(k), delay));
+    });
+  }
+  pex.querySelectorAll('button').forEach(b => b.addEventListener('click', () => render(+b.dataset.i)));
+  render(1);
+})();
+</script>
+</body>
+</html>

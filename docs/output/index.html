@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The output · khpdf</title>
+<meta name="description" content="Markdown, plain text and JSON output.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23b3192d'/><text x='16' y='23' font-size='18' text-anchor='middle' fill='white' font-family='sans-serif'>ក</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+Khmer:wght@400;600&family=Noto+Serif+Khmer:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css">
+</head>
+<body data-root="../../" data-page="docs/output/">
+<div class="layout">
+<aside class="sidebar" id="sidebar" aria-label="Docs pages"></aside>
+<main class="prose">
+<h1>The output</h1>
+<p class="lead">Three formats from the same reading of the page: Markdown, plain text and JSON.</p>
+
+<h2 id="markdown">Markdown</h2>
+<p>The default. khpdf rebuilds the page structure:</p>
+<ul>
+<li><b>Headings</b> from text noticeably larger or bolder than the body text.</li>
+<li><b>Paragraphs</b> from lines that belong together.</li>
+<li><b>Lists</b> that start with a bullet or a number such as <span class="kh">១.</span>, <code>1)</code> or <span class="kh">ក.</span></li>
+<li><b>Tables</b> from text in aligned columns.</li>
+<li>A note in place of any page that is a scan: <code>&gt; *[Page 3 appears to be image-only / scanned; OCR required]*</code></li>
+</ul>
+<p>With <code>--page-markers</code> each page starts with <code>&lt;!-- Page N --&gt;</code>.</p>
+<h2 id="text">Plain text</h2>
+<p>The same content without Markdown symbols: one blank line between blocks, table cells separated by tabs. Good for search indexes, word counts and NLP tools. Page markers look like <code>[Page N]</code>.</p>
+<h2 id="json">JSON</h2>
+<p>Everything khpdf knows about each page. This is real output for the first page of a World Bank report, shortened:</p>
+<div class="code"><div class="bar"><span>JSON</span><button class="copy" type="button">Copy</button></div><pre data-lang="json">{
+  &quot;page_count&quot;: 54,
+  &quot;pages&quot;: [
+    {
+      &quot;number&quot;: 1,
+      &quot;width&quot;: 612.0,
+      &quot;height&quot;: 792.0,
+      &quot;needs_ocr&quot;: false,
+      &quot;blocks&quot;: [
+        { &quot;type&quot;: &quot;heading&quot;, &quot;level&quot;: 1, &quot;text&quot;: &quot;SFG2319&quot; },
+        { &quot;type&quot;: &quot;paragraph&quot;, &quot;text&quot;: &quot;Public Disclosure Authorized  ការរៀបចំក្របខ័ណ្ឌគ្រប់គ្រងបរិស្ថាន និងសង្គម&quot; }
+      ],
+      &quot;fonts&quot;: [
+        {
+          &quot;resource_name&quot;: &quot;C2_0&quot;,
+          &quot;base_font&quot;: &quot;IWQNDZ+Khmer OS Muol Light&quot;,
+          &quot;subtype&quot;: &quot;Type0&quot;,
+          &quot;encoding&quot;: &quot;Identity-H&quot;,
+          &quot;has_to_unicode&quot;: true,
+          &quot;has_embedded_font&quot;: true,
+          &quot;detected_legacy_family&quot;: null
+        }
+      ],
+      &quot;warnings&quot;: []
+    }
+  ]
+}</pre></div>
+<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Block type</th><th>Fields</th></tr></thead><tbody><tr><td><code>heading</code></td><td><code>level</code> (1–3), <code>text</code></td></tr><tr><td><code>paragraph</code></td><td><code>text</code></td></tr><tr><td><code>list_item</code></td><td><code>marker</code>, <code>text</code></td></tr><tr><td><code>table</code></td><td><code>headers</code> (list of cells), <code>rows</code> (list of lists)</td></tr></tbody></table></div>
+<p><code>page_count</code> is the number of pages in the file; <code>pages</code> holds only the pages you asked for. <code>width</code> and <code>height</code> are in points (1/72 inch), measured in reading orientation. <code>warnings</code> lists anything worth knowing about the page, such as fonts with no mapping, sideways pages that were turned, or text drawn twice that was dropped.</p>
+<h3 id="words">Word positions</h3>
+<p>With <code>--words</code> (or <code>words=True</code> in Python), each page also has a <code>words</code> list: every word in drawing order with its box, in points.</p>
+<div class="code"><div class="bar"><span>JSON</span><button class="copy" type="button">Copy</button></div><pre data-lang="json">&quot;words&quot;: [
+  {&quot;text&quot;: &quot;ការបណ្តុះបណ្តាលក្នុងពេលបម្រើការងារ(IST)&quot;, &quot;x0&quot;: 56.69, &quot;y0&quot;: 57.21, &quot;x1&quot;: 255.18, &quot;y1&quot;: 77.09},
+  {&quot;text&quot;: &quot;សម្រាប់&quot;, &quot;x0&quot;: 258.23, &quot;y0&quot;: 57.21, &quot;x1&quot;: 291.96, &quot;y1&quot;: 77.09}
+]</pre></div>
+<p>Boxes are on the page as viewers show it: the crop box turned by the page's rotation, origin at the top-left corner, <code>y</code> growing downwards, the same space as <code>pdftotext -bbox</code>. <code>x0</code>, <code>y0</code> is a box's top-left corner and <code>x1</code>, <code>y1</code> its bottom-right; a box reaches from the font's ascent to its descent, so it covers Khmer marks above and below the line. A word is text between spaces. Khmer is often written without spaces between words, so a Khmer &quot;word&quot; may be a whole phrase. On a page khpdf turned to read sideways text, <code>width</code> and <code>height</code> are in reading orientation while word boxes stay on the displayed page.</p>
+
+<nav id="pager" aria-label="Previous and next page"></nav>
+</main>
+</div>
+<script src="../../assets/site.js"></script>
+</body>
+</html>

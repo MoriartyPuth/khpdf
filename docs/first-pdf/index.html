@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your first PDF · khpdf</title>
+<meta name="description" content="Convert a Khmer PDF and read the summary.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23b3192d'/><text x='16' y='23' font-size='18' text-anchor='middle' fill='white' font-family='sans-serif'>ក</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+Khmer:wght@400;600&family=Noto+Serif+Khmer:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css">
+</head>
+<body data-root="../../" data-page="docs/first-pdf/">
+<div class="layout">
+<aside class="sidebar" id="sidebar" aria-label="Docs pages"></aside>
+<main class="prose">
+<h1>Your first PDF</h1>
+<p class="lead">Convert a PDF, save the result, and see what the summary tells you.</p>
+
+<ol class="steps">
+<li><b>Print it to the terminal</b>Run khpdf on any PDF with Khmer text. The result is Markdown, printed straight to your terminal.
+<div class="code"><div class="bar"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre data-lang="bash">khpdf report.pdf</pre></div></li>
+<li><b>Save it</b>Give an output file with <code>-o</code>. The file name picks the format: <code>.md</code> for Markdown, <code>.txt</code> for plain text, <code>.json</code> for structured data.
+<div class="code"><div class="bar"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre data-lang="bash">khpdf report.pdf -o report.txt</pre></div></li>
+<li><b>Read the summary</b>When you save to a file, khpdf prints one line per PDF: where it went, how many pages it read and how much Khmer came out.
+<div class="code"><div class="bar"><span>Output</span><button class="copy" type="button">Copy</button></div><pre data-lang="text">✓ report.pdf → report.txt  (3 pages, 3,085 Khmer characters)</pre></div></li>
+<li><b>Check for scans</b>If a PDF is only pictures of text, khpdf says so instead of giving you nothing:
+<div class="code"><div class="bar"><span>Output</span><button class="copy" type="button">Copy</button></div><pre data-lang="text">✓ notice.pdf → notice.txt  (2 pages, 0 Khmer characters)
+  note: this PDF is scanned images with no text layer; it needs OCR, which khpdf does not do</pre></div></li>
+<li><b>Convert a whole folder</b>Point khpdf at a folder and give it an output folder. Add <code>-r</code> to include subfolders.
+<div class="code"><div class="bar"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre data-lang="bash">khpdf documents/ -o converted/ -r</pre></div></li>
+</ol>
+<h2 id="python">The same in Python</h2>
+<div class="code"><div class="bar"><span>Python</span><button class="copy" type="button">Copy</button></div><pre data-lang="python">import khpdf
+
+text = khpdf.extract(&quot;report.pdf&quot;)
+print(text[:200])</pre></div>
+<p>Next: <a href="../output/">The output</a> explains what each format contains.</p>
+
+<nav id="pager" aria-label="Previous and next page"></nav>
+</main>
+</div>
+<script src="../../assets/site.js"></script>
+</body>
+</html>

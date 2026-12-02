@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install · khpdf</title>
+<meta name="description" content="Install khpdf with pip or Cargo.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23b3192d'/><text x='16' y='23' font-size='18' text-anchor='middle' fill='white' font-family='sans-serif'>ក</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+Khmer:wght@400;600&family=Noto+Serif+Khmer:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css">
+</head>
+<body data-root="../../" data-page="docs/install/">
+<div class="layout">
+<aside class="sidebar" id="sidebar" aria-label="Docs pages"></aside>
+<main class="prose">
+<h1>Install</h1>
+<p class="lead">One pip command on macOS and Linux. Rust users can install it with Cargo instead.</p>
+
+<h2 id="pip">With pip</h2>
+<div class="code"><div class="bar"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre data-lang="bash">pip install khmerpdf</pre></div>
+<p>The package is called <code>khmerpdf</code> on PyPI. It installs a Python library you import as <code>khpdf</code> and a command called <code>khpdf</code>. It needs Python 3.9 or newer and nothing else: ready-built wheels are published for</p>
+<ul>
+<li>macOS, Intel and Apple Silicon</li>
+<li>Linux x86_64 and ARM64 (glibc 2.17 or newer, so practically any distribution since 2014)</li>
+</ul>
+<div class="note"><b>Windows.</b> There is no ready-built Windows wheel yet. <code>pip install khmerpdf</code> still works, but it builds khpdf from source, so install Rust from <a href="https://rustup.rs">rustup.rs</a> first.</div>
+<p>Check that it works:</p>
+<div class="code"><div class="bar"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre data-lang="bash">khpdf --version</pre></div>
+<h2 id="cargo">With Cargo</h2>
+<p>If you have Rust 1.88 or newer, install the command line directly from GitHub:</p>
+<div class="code"><div class="bar"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre data-lang="bash">cargo install --git https://github.com/MoriartyPuth/khpdf</pre></div>
+<p>This builds one small binary with no system dependencies. To use khpdf as a Rust library, see <a href="../rust/">Rust</a>.</p>
+<h2 id="source">From source</h2>
+<div class="code"><div class="bar"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre data-lang="bash">git clone https://github.com/MoriartyPuth/khpdf.git
+cd khpdf
+cargo build --release      # the binary is target/release/khpdf
+cargo test</pre></div>
+<p>The browser demo and the Python package build from the same repository; see <a href="../browser/">Browser demo</a> and the README.</p>
+
+<nav id="pager" aria-label="Previous and next page"></nav>
+</main>
+</div>
+<script src="../../assets/site.js"></script>
+</body>
+</html>
