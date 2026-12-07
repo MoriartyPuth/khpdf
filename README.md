@@ -6,10 +6,10 @@ and library, and it also runs in your browser.
 
 *អក្សរ* means "letters, script": what most PDF tools lose on the way out.
 
-**Try it:** [moriartyputh.github.io/khpdf](https://moriartyputh.github.io/khpdf/). Drop in a
+**Try it:** [khpdf.puthcambo.dev](https://khpdf.puthcambo.dev/). Drop in a
 PDF; it is converted on your own computer and never uploaded.
 
-**Docs:** [moriartyputh.github.io/khpdf/docs](https://moriartyputh.github.io/khpdf/docs/):
+**Docs:** [khpdf.puthcambo.dev/docs](https://khpdf.puthcambo.dev/docs/):
 install, command line, Python and Rust usage, how it works, and every problem it fixes with
 real examples.
 
