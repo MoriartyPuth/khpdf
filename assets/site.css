@@ -156,7 +156,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px;background:var(--su
     linear-gradient(var(--g2) 1px,transparent 1px) 0 0/180px 180px,linear-gradient(90deg,var(--g2) 1px,transparent 1px) 0 0/180px 180px}
 .overview .in{max-width:1240px;min-height:calc(100vh - var(--header));margin:0 auto;padding:56px 20px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:48px;align-items:center}
 .overview h1{font:700 clamp(42px,5vw,64px)/1.08 var(--display);letter-spacing:-.022em;margin:0 0 24px}
-.overview h1 em{font-style:normal;white-space:nowrap;padding:0 .06em;background:linear-gradient(transparent 58%,color-mix(in srgb,var(--accent) 18%,transparent) 58% 92%,transparent 92%)}
+.overview h1 em{font-style:normal;white-space:nowrap;padding:0 .06em;background:linear-gradient(transparent 10%,color-mix(in srgb,var(--accent) 18%,transparent) 10% 96%,transparent 96%)}
 .overview h1 .kh{color:var(--accent);font-size:.56em;font-weight:600;letter-spacing:0;line-height:1}
 .overview .lead{font-size:18px;color:var(--muted);margin:0 0 34px;max-width:520px}
 .overview .cta{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:14px}
